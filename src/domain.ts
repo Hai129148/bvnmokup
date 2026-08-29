@@ -184,9 +184,9 @@ export function canStartNextNgRound(
 export function validateResults(
   results: ItemResult[],
   items: ChecklistItem[],
-  maxPhotos = 6,
+  maxPhotos = 3,
   overallPhotos: string[] = [],
-  maxOverallPhotos = 3,
+  maxOverallPhotos = 6,
 ): string[] {
   const errors: string[] = [];
   for (const item of items) {
@@ -460,7 +460,7 @@ export function validateInspectionOrderSession(
 
 /**
  * Migration dữ liệu mock/Dataverse cũ: trước khi có lookup orderSessionId,
- * tìm đúng snapshot R1 duy nhất theo người thực hiện, vai trò và dòng hàng.
+ * tìm đúng snapshot R1 duy nhất theo người thực hiện, vai trò và Production Order.
  * Không tự đoán khi có nhiều kết quả để tránh gắn sai snapshot.
  */
 export function attachLegacyOrderSessionLinks(
@@ -487,6 +487,25 @@ export function attachLegacyOrderSessionLinks(
   });
 }
 
+/**
+ * Tìm kiếm theo "bắt đầu bằng" trên TỪNG trường, không phải "chứa" trên chuỗi ghép.
+ *
+ * Đây là dạng duy nhất delegable trên Dataverse: `StartsWith(cột, giá trị)`.
+ * Ghép nhiều trường thành một chuỗi rồi kiểm tra "chứa" không có cột tương ứng
+ * để lọc, nên Power Fx buộc phải kéo dữ liệu về máy rồi lọc cục bộ — với bảng
+ * lớn sẽ trả kết quả THIẾU mà không báo lỗi.
+ */
+export function matchesSearchPrefix(
+  query: string,
+  ...fields: (string | undefined)[]
+): boolean {
+  const needle = normalizeBusinessValue(query);
+  if (!needle) return true;
+  return fields.some((field) =>
+    normalizeBusinessValue(field ?? "").startsWith(needle),
+  );
+}
+
 export function normalizeBusinessValue(value: string): string {
   return value.trim().toLocaleUpperCase("vi-VN");
 }
@@ -498,11 +517,58 @@ export function inspectionProductKey(inspection: Inspection): string {
   ].join("|");
 }
 
-export function inspectionPoItemKey(inspection: Pick<Inspection, "poNumber" | "partId">): string {
-  return [
-    normalizeBusinessValue(inspection.poNumber),
-    normalizeBusinessValue(inspection.partId),
-  ].join("|");
+/**
+ * Một Production Order chỉ gắn với đúng một Part No., nên bản thân PO là dòng
+ * đơn hàng và Quantity áp dụng cho cả PO. Không ghép thêm Part No. vào khóa,
+ * nếu không hai Part No. nhập lệch sẽ lặng lẽ tách thành hai chỉ tiêu.
+ */
+export function inspectionOrderKey(inspection: Pick<Inspection, "poNumber">): string {
+  return normalizeBusinessValue(inspection.poNumber);
+}
+
+export type OrderLineInput = Pick<
+  Inspection,
+  | "poNumber"
+  | "partId"
+  | "productType"
+  | "poQuantity"
+  | "partDescription"
+  | "customer"
+>;
+
+/**
+ * Một Production Order chỉ được gắn với đúng một Part No., và mọi phiếu thuộc
+ * cùng PO phải mô tả cùng một dòng đơn hàng. Ràng buộc đặt ở tầng service để
+ * form nhập liệu không thể bỏ qua; UI và store dùng chung đúng hàm này để hai
+ * nơi không bao giờ báo lỗi khác nhau.
+ */
+export function validateOrderConsistency(
+  inspections: Inspection[],
+  input: OrderLineInput,
+  excludeInspectionId?: string,
+): string | null {
+  const reference = inspections.find(
+    (item) =>
+      item.id !== excludeInspectionId &&
+      item.status !== "Cancelled" &&
+      item.status !== "Voided" &&
+      normalizeBusinessValue(item.poNumber) ===
+        normalizeBusinessValue(input.poNumber),
+  );
+  if (!reference) return null;
+  const sameText = (left: string, right: string) =>
+    normalizeBusinessValue(left) === normalizeBusinessValue(right);
+  if (!sameText(reference.partId, input.partId))
+    return `Production Order ${input.poNumber} đã gắn với Part No. ${reference.partId}. Mỗi Production Order chỉ có một Part No.`;
+  if (reference.productType !== input.productType)
+    return `Production Order ${input.poNumber} đã được ghi nhận cho loại ${reference.productType}.`;
+  if (reference.poQuantity !== input.poQuantity)
+    return `Quantity của Production Order ${input.poNumber} đã được ghi nhận là ${reference.poQuantity}.`;
+  if (!sameText(reference.partDescription, input.partDescription))
+    return `Mô tả sản phẩm của Production Order ${input.poNumber} phải thống nhất với phiếu trước.`;
+  if (!sameText(reference.customer, input.customer))
+    return `Khách hàng của Production Order ${input.poNumber} phải thống nhất với phiếu trước.`;
+  return null;
 }
 
 export function inspectionUniqueKey(inspection: Pick<Inspection, "poNumber" | "serial" | "kind" | "round">): string {
@@ -654,7 +720,7 @@ export function countUniqueFailuresByChecklistItem(
 }
 
 /**
- * Mô phỏng cột bvn_islatestround của Dataverse cho dữ liệu mockup.
+ * Mô phỏng cột bvnv2_islatestround của Dataverse cho dữ liệu mockup.
  * Báo cáo chất lượng chỉ dùng vòng mới nhất của từng PO + Serial + vai trò.
  */
 export function latestRoundInspections(
@@ -754,7 +820,6 @@ export function findInspectionCounterpart(
 export function getQaSamplingProgress(
   inspections: Inspection[],
   poNumber: string,
-  partId: string,
   productType: Inspection["productType"],
   poQuantity: number,
   config: AppConfig,
@@ -764,7 +829,6 @@ export function getQaSamplingProgress(
       item.kind === "QA" &&
       item.round === 1 &&
       normalizeBusinessValue(item.poNumber) === normalizeBusinessValue(poNumber) &&
-      normalizeBusinessValue(item.partId) === normalizeBusinessValue(partId) &&
       item.status !== "Cancelled" &&
       item.status !== "Voided",
   );
@@ -780,7 +844,6 @@ export function getQaSamplingProgress(
   );
   return {
     poNumber,
-    partId,
     quantity: poQuantity,
     productType,
     completed: completedSerials.size,
@@ -789,10 +852,9 @@ export function getQaSamplingProgress(
   };
 }
 
-export function getOperatorPoItemProgress(
+export function getOperatorOrderProgress(
   inspections: Inspection[],
   poNumber: string,
-  partId: string,
   poQuantity: number,
 ) {
   const records = inspections.filter(
@@ -800,7 +862,6 @@ export function getOperatorPoItemProgress(
       item.kind === "Operator" &&
       item.round === 1 &&
       normalizeBusinessValue(item.poNumber) === normalizeBusinessValue(poNumber) &&
-      normalizeBusinessValue(item.partId) === normalizeBusinessValue(partId) &&
       item.status !== "Cancelled" &&
       item.status !== "Voided",
   );
@@ -816,7 +877,6 @@ export function getOperatorPoItemProgress(
   );
   return {
     poNumber,
-    partId,
     quantity: poQuantity,
     completed: completedSerials.size,
     reserved: reservedSerials.size,

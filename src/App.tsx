@@ -23,19 +23,21 @@ import {
   evidenceQueueBlockReason,
   findInspectionCounterpart,
   getQaSamplingProgress,
-  getOperatorPoItemProgress,
+  getOperatorOrderProgress,
   hasFailedResult,
   isQaSamplingEnabled,
   latestConfirmedProductQualityUnits,
   latestRoundInspections,
   latestCompletedProductQualityUnits,
   inspectionProductKey as inspectionUnitKey,
-  inspectionPoItemKey,
+  inspectionOrderKey,
   inspectionUniqueKey,
   isActiveDraftReservation,
   isSupervisorRole,
+  matchesSearchPrefix,
   normalizeBusinessValue,
   transitionItemResult,
+  validateOrderConsistency,
   validateResults,
 } from "./domain";
 import { StoreProvider } from "./store";
@@ -1472,16 +1474,19 @@ function QualityManagerDashboard({
     [line, setLine] = useState("All"),
     [productType, setProductType] = useState<"All" | ProductType>("All"),
     [status, setStatus] = useState<"All" | InspectionStatus>("All");
-  const normalizedMachine = machine.trim().toLowerCase();
   const matchesScope = (
     inspection: Inspection,
     metricDate = inspectionMetricDate(inspection),
   ) => {
-    const machineText = `${inspection.serial} ${inspection.partId} ${inspection.partDescription}`.toLowerCase();
     return (
       (!fromDate || metricDate >= fromDate) &&
       (!toDate || metricDate <= toDate) &&
-      (!normalizedMachine || machineText.includes(normalizedMachine)) &&
+      matchesSearchPrefix(
+        machine,
+        inspection.serial,
+        inspection.partId,
+        inspection.partDescription,
+      ) &&
       (line === "All" || inspection.line === line) &&
       (productType === "All" || inspection.productType === productType) &&
       (status === "All" || inspection.status === status)
@@ -1630,7 +1635,7 @@ function QualityManagerDashboard({
           <input
             value={machine}
             onChange={(event) => setMachine(event.target.value)}
-            placeholder="Serial, Part No. hoặc mô tả"
+            placeholder="Bắt đầu bằng Serial, Part No. hoặc mô tả"
           />
         </Field>
         <Field label="Line">
@@ -2095,7 +2100,7 @@ function DashboardInsights({
     visibleInspections
       .filter((item) => item.kind === "Operator" && item.round === 1)
       .reduce((groups, item) => {
-        const key = inspectionPoItemKey(item);
+        const key = inspectionOrderKey(item);
         const current = groups.get(key);
         if (!current || item.updatedAt > current.updatedAt) groups.set(key, item);
         return groups;
@@ -2103,10 +2108,9 @@ function DashboardInsights({
   )
     .map(([, reference]) => ({
       reference,
-      ...getOperatorPoItemProgress(
+      ...getOperatorOrderProgress(
         visibleInspections,
         reference.poNumber,
-        reference.partId,
         reference.poQuantity,
       ),
     }))
@@ -2120,7 +2124,7 @@ function DashboardInsights({
           isQaSamplingEnabled(item.productType, config),
       )
       .reduce((groups, item) => {
-        const key = inspectionPoItemKey(item);
+        const key = inspectionOrderKey(item);
         const current = groups.get(key);
         if (!current || item.createdAt < current.createdAt) groups.set(key, item);
         return groups;
@@ -2130,7 +2134,6 @@ function DashboardInsights({
       const progress = getQaSamplingProgress(
         inspections,
         reference.poNumber,
-        reference.partId,
         reference.productType,
         reference.poQuantity,
         config,
@@ -2220,7 +2223,7 @@ function DashboardInsights({
             </header>
             <div className="dashboard-progress-list">
               {operatorPoRows.map(({ reference, completed, target }) => (
-                <div key={inspectionPoItemKey(reference)}>
+                <div key={inspectionOrderKey(reference)}>
                   <div>
                     <b>{reference.poNumber}</b>
                     <small>
@@ -2258,7 +2261,7 @@ function DashboardInsights({
             </header>
             <div className="dashboard-progress-list">
               {qaPoRows.map(({ reference, completed, target }) => (
-                <div key={inspectionPoItemKey(reference)}>
+                <div key={inspectionOrderKey(reference)}>
                   <div>
                     <b>{reference.poNumber}</b>
                     <small>
@@ -2365,6 +2368,8 @@ function Stat({
   suffix?: string;
   onClick?: () => void;
 }) {
+  // Chấm trang trí là phần tử thật, không phải ::after — Canvas App không có
+  // pseudo-element, mọi thứ nhìn thấy được đều phải là một control.
   const content = (
     <>
       <span>{label}</span>
@@ -2373,6 +2378,9 @@ function Stat({
         {suffix}
       </strong>
       <small>{note}</small>
+      <i className="stat-dot" aria-hidden="true">
+        {onClick ? "→" : ""}
+      </i>
     </>
   );
   return onClick ? (
@@ -2476,6 +2484,7 @@ function ProductTypeStep({
                 className={productVisual[productType].className}
                 onClick={() => onChoose(productType)}
               >
+                <i className="product-type-bar" aria-hidden="true" />
                 <span className="product-type-code">
                   {productVisual[productType].code}
                 </span>
@@ -2526,14 +2535,14 @@ function OrderSessionStep({
   onBack: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const normalizedQuery = normalizeBusinessValue(query);
   const visibleSessions = [...sessions]
-    .filter(
-      (session) =>
-        !normalizedQuery ||
-        normalizeBusinessValue(
-          `${session.poNumber} ${session.partId} ${session.partDescription}`,
-        ).includes(normalizedQuery),
+    .filter((session) =>
+      matchesSearchPrefix(
+        query,
+        session.poNumber,
+        session.partId,
+        session.partDescription,
+      ),
     )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return (
@@ -2562,7 +2571,7 @@ function OrderSessionStep({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Tìm Production Order hoặc Part No."
+              placeholder="Bắt đầu bằng Production Order hoặc Part No."
             />
           </div>
         </header>
@@ -2570,16 +2579,14 @@ function OrderSessionStep({
           {visibleSessions.map((session) => {
             const progress =
               session.role === "Operator"
-                ? getOperatorPoItemProgress(
+                ? getOperatorOrderProgress(
                     inspections,
                     session.poNumber,
-                    session.partId,
                     session.poQuantity,
                   )
                 : getQaSamplingProgress(
                     inspections,
                     session.poNumber,
-                    session.partId,
                     session.productType,
                     session.poQuantity,
                     config,
@@ -2751,12 +2758,16 @@ function NewInspection({
       ?.version ??
     "—";
   const normalizedPo = form.poNumber.trim().toUpperCase();
+  // Một Production Order chỉ có một Part No.: phiếu đầu tiên của PO là nguồn
+  // sự thật cho Part No., mô tả, khách hàng và Quantity của cả PO.
   const poReference = inspections.find(
     (item) =>
       item.id !== existing?.id &&
       normalizeBusinessValue(item.poNumber) === normalizeBusinessValue(normalizedPo) &&
-      normalizeBusinessValue(item.partId) === normalizeBusinessValue(form.partId) &&
       item.status !== "Cancelled" && item.status !== "Voided",
+  );
+  const orderLineLocked = Boolean(
+    poReference && poReference.productType === form.productType,
   );
   const productReference = inspections.find(
     (item) =>
@@ -2768,12 +2779,33 @@ function NewInspection({
   const selectedSession = orderSessions.find(
     (session) => session.id === selectedSessionId,
   );
+  // Khi PO đã có phiếu trước, dòng đơn hàng được kế thừa nguyên vẹn và khóa lại
+  // để không thể nhập Part No. thứ hai cho cùng một Production Order.
+  const poReferenceId = poReference?.id;
+  useEffect(() => {
+    if (!orderLineLocked || !poReference || selectedSession) return;
+    setForm((current) =>
+      normalizeBusinessValue(current.partId) ===
+        normalizeBusinessValue(poReference.partId) &&
+      current.partDescription === poReference.partDescription &&
+      current.customer === poReference.customer &&
+      current.poQuantity === poReference.poQuantity
+        ? current
+        : {
+            ...current,
+            partId: poReference.partId,
+            partDescription: poReference.partDescription,
+            customer: poReference.customer,
+            poQuantity: poReference.poQuantity,
+          },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poReferenceId, orderLineLocked, selectedSession?.id]);
   const qaProgress =
     kind === "QA" && form.productType && normalizedPo
       ? getQaSamplingProgress(
           inspections,
           normalizedPo,
-          form.partId,
           form.productType,
           form.poQuantity,
           config,
@@ -2787,10 +2819,9 @@ function NewInspection({
     (form.productType ? config.qaSamplingRules[form.productType].rate : 0);
   const operatorProgress =
     kind === "Operator" && normalizedPo && form.partId
-      ? getOperatorPoItemProgress(
+      ? getOperatorOrderProgress(
           inspections,
           normalizedPo,
-          form.partId,
           form.poQuantity,
         )
       : null;
@@ -2894,16 +2925,17 @@ function NewInspection({
           `Sản phẩm ${normalizedPo} · ${normalizedSerial} đã được ghi nhận với Part No. ${productReference.partId}.`,
         );
     }
-    if (poReference) {
-      if (poReference.productType !== selectedProductType)
-        return setMessage(
-          `Dòng hàng ${normalizedPo} · ${form.partId} đã được ghi nhận cho loại ${poReference.productType}.`,
-        );
-      if (poReference.poQuantity !== form.poQuantity)
-        return setMessage(
-          `Quantity của dòng hàng ${normalizedPo} · ${form.partId} đã được ghi nhận là ${poReference.poQuantity}.`,
-        );
-    }
+    const orderError = validateOrderConsistency(
+      inspections,
+      {
+        ...form,
+        productType: selectedProductType,
+        poNumber: normalizedPo,
+        partId: form.partId.trim().toUpperCase(),
+      },
+      existing?.id,
+    );
+    if (orderError) return setMessage(orderError);
     const candidateKey = inspectionUniqueKey({
       poNumber: normalizedPo,
       serial: normalizedSerial,
@@ -2934,15 +2966,14 @@ function NewInspection({
       );
     }
     if (kind === "Operator") {
-      const progress = getOperatorPoItemProgress(
+      const progress = getOperatorOrderProgress(
         inspections.filter((item) => item.id !== existing?.id),
         normalizedPo,
-        form.partId,
         form.poQuantity,
       );
       if (progress.reserved >= progress.target)
         return setMessage(
-          `Dòng hàng ${normalizedPo} · ${form.partId} đã giữ đủ ${progress.target} sản phẩm Operator. Hãy hoàn tất hoặc hủy một bản nháp để giải phóng chỉ tiêu.`,
+          `Production Order ${normalizedPo} đã giữ đủ ${progress.target} sản phẩm Operator. Hãy hoàn tất hoặc hủy một bản nháp để giải phóng chỉ tiêu.`,
         );
     }
     const normalized = {
@@ -2973,7 +3004,7 @@ function NewInspection({
     ) {
       const accepted = await confirm({
         title: "Vượt chỉ tiêu lấy mẫu QA",
-        message: `Production Order này đã đủ chỉ tiêu tối thiểu ${effectiveQaProgress.target} mẫu cho ${form.partId}. Bạn vẫn có thể kiểm tra thêm.`,
+        message: `Production Order ${normalizedPo} đã đủ chỉ tiêu tối thiểu ${effectiveQaProgress.target} mẫu. Bạn vẫn có thể kiểm tra thêm.`,
         confirmLabel: "Vẫn tạo mẫu",
       });
       if (!accepted) return;
@@ -3108,7 +3139,7 @@ function NewInspection({
                 type="number"
                 min="1"
                 value={form.poQuantity}
-                disabled={Boolean(selectedSession)}
+                disabled={Boolean(selectedSession) || orderLineLocked}
                 onChange={(e) =>
                   setForm({ ...form, poQuantity: Number(e.target.value) })
                 }
@@ -3120,7 +3151,7 @@ function NewInspection({
                   required
                   placeholder="VD: GB-120-PL-STD"
                   value={form.partId}
-                  readOnly={Boolean(selectedSession)}
+                  readOnly={Boolean(selectedSession) || orderLineLocked}
                   onChange={(e) =>
                     setForm({ ...form, partId: e.target.value.toUpperCase() })
                   }
@@ -3129,18 +3160,24 @@ function NewInspection({
                   type="button"
                   className="btn scan"
                   onClick={scanPartNo}
-                  disabled={Boolean(selectedSession)}
+                  disabled={Boolean(selectedSession) || orderLineLocked}
                 >
                   <Icon name="scan" /> Quét mã
                 </button>
               </div>
+              {orderLineLocked && !selectedSession && (
+                <small className="field-hint">
+                  Production Order này đã có Part No. {poReference?.partId}. Mỗi
+                  Production Order chỉ có một Part No.
+                </small>
+              )}
             </Field>
             <Field label="Part description *">
               <input
                 required
                 placeholder="Mô tả sản phẩm"
                 value={form.partDescription}
-                readOnly={Boolean(selectedSession)}
+                readOnly={Boolean(selectedSession) || orderLineLocked}
                 onChange={(e) =>
                   setForm({ ...form, partDescription: e.target.value })
                 }
@@ -3150,7 +3187,7 @@ function NewInspection({
               <input
                 placeholder="Tên khách hàng"
                 value={form.customer}
-                readOnly={Boolean(selectedSession)}
+                readOnly={Boolean(selectedSession) || orderLineLocked}
                 onChange={(e) => setForm({ ...form, customer: e.target.value })}
               />
             </Field>
@@ -3158,7 +3195,7 @@ function NewInspection({
           {effectiveQaProgress && (
             <div className="sample-progress-card qa-manual-progress">
               <div>
-                <small>CHỈ TIÊU QA CỦA DÒNG HÀNG</small>
+                <small>CHỈ TIÊU QA CỦA PRODUCTION ORDER</small>
                 <strong>
                   {effectiveQaProgress.completed}/{effectiveQaProgress.target}
                 </strong>
@@ -3184,7 +3221,7 @@ function NewInspection({
           {operatorProgress && (
             <div className="sample-progress-card qa-manual-progress">
               <div>
-                <small>TIẾN ĐỘ OPERATOR CỦA DÒNG HÀNG</small>
+                <small>TIẾN ĐỘ OPERATOR CỦA PRODUCTION ORDER</small>
                 <strong>
                   {operatorProgress.completed}/{operatorProgress.target}
                 </strong>
@@ -3540,10 +3577,9 @@ function InspectionWorkspace({
         signedAt: new Date().toISOString(),
       });
       if (draft.round === 1) {
-        const progressBeforeSubmit = getOperatorPoItemProgress(
+        const progressBeforeSubmit = getOperatorOrderProgress(
           inspections.filter((inspection) => inspection.id !== draft.id),
           draft.poNumber,
-          draft.partId,
           draft.poQuantity,
         );
         const hasNextProduct =
@@ -3559,10 +3595,9 @@ function InspectionWorkspace({
     currentUser?.role === "Operator" &&
     draft.operatorId === currentUser.id &&
     (canContinueOrder ||
-      getOperatorPoItemProgress(
+      getOperatorOrderProgress(
         inspections,
         draft.poNumber,
-        draft.partId,
         draft.poQuantity,
       ).completed < draft.poQuantity);
   const backFromInspection = () => {
@@ -3586,7 +3621,7 @@ function InspectionWorkspace({
   const cancelCurrentDraft = async () => {
     if (!(await confirm({
       title: "Hủy bản nháp",
-      message: "Hủy mềm bản nháp này và trả lại chỗ cho dòng hàng?",
+      message: "Hủy mềm bản nháp này và trả lại chỗ cho Production Order?",
       confirmLabel: "Hủy bản nháp",
     }))) return;
     const error = cancelDraft(draft.id);
@@ -3856,7 +3891,6 @@ function QaInspection({
     ? getQaSamplingProgress(
         inspections,
         qa.poNumber,
-        qa.partId,
         qa.productType,
         qa.poQuantity,
         config,
@@ -3877,7 +3911,6 @@ function QaInspection({
       ? getQaSamplingProgress(
           inspections,
           qa.poNumber,
-          qa.partId,
           qa.productType,
           qa.poQuantity,
           config,
@@ -3947,7 +3980,6 @@ function QaInspection({
         const progressBeforeSubmit = getQaSamplingProgress(
           inspections.filter((inspection) => inspection.id !== qa.id),
           qa.poNumber,
-          qa.partId,
           qa.productType,
           qa.poQuantity,
           config,
@@ -4079,7 +4111,7 @@ function QaInspection({
           <h3>Tiến độ phiếu QA</h3>
           {samplingProgress && samplingProgress.reserved > samplingProgress.target && (
             <div className="alert warning">
-              Dòng hàng đang vượt mục tiêu QA {samplingProgress.reserved - samplingProgress.target} mẫu. Phiếu vẫn được phép hoàn tất và sẽ được ghi nhận là kiểm tra vượt mẫu.
+              Production Order đang vượt mục tiêu QA {samplingProgress.reserved - samplingProgress.target} mẫu. Phiếu vẫn được phép hoàn tất và sẽ được ghi nhận là kiểm tra vượt mẫu.
             </div>
           )}
           <div className="cross-result good">
@@ -4650,10 +4682,7 @@ function History({
     .filter(
       (x) =>
         canViewInspectionInHistory(currentUser, x) &&
-        (!query ||
-          `${x.serial} ${x.code} ${x.partId} ${x.poNumber}`
-            .toLowerCase()
-            .includes(query.toLowerCase())) &&
+        matchesSearchPrefix(query, x.serial, x.code, x.partId, x.poNumber) &&
         matchesStatusFilter(x) &&
         (!recentShipmentOnly ||
           (x.status === "ShipmentOK" &&
@@ -4700,7 +4729,7 @@ function History({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Serial, mã phiếu hoặc Part No."
+                placeholder="Bắt đầu bằng Serial, mã phiếu hoặc Part No."
               />
             </div>
           </label>
@@ -4927,11 +4956,15 @@ function Reports({ id }: { id?: string }) {
     inspection: Inspection,
     metricDate = inspectionMetricDate(inspection),
   ) => {
-    const machineText = `${inspection.serial} ${inspection.partId} ${inspection.partDescription}`.toLowerCase();
     return (
       (!fromDate || metricDate >= fromDate) &&
       (!toDate || metricDate <= toDate) &&
-      (!machine.trim() || machineText.includes(machine.trim().toLowerCase())) &&
+      matchesSearchPrefix(
+        machine,
+        inspection.serial,
+        inspection.partId,
+        inspection.partDescription,
+      ) &&
       (productType === "All" || inspection.productType === productType) &&
       (line === "All" || inspection.line === line)
     );
@@ -5007,17 +5040,8 @@ function Reports({ id }: { id?: string }) {
       date,
       rate: Math.round((value.pass / Math.max(1, value.total)) * 100),
     }));
-  const trendPoints = trend.map((item, index) => ({
-    ...item,
-    x: trend.length === 1 ? 328 : 40 + (index / (trend.length - 1)) * 568,
-    y: 180 - (item.rate / 100) * 156,
-  }));
-  const trendPath = trendPoints.length
-    ? `M ${trendPoints.map((point) => `${point.x} ${point.y}`).join(" L ")}`
-    : "";
-  const trendAreaPath = trendPoints.length
-    ? `${trendPath} L ${trendPoints.at(-1)?.x} 180 L ${trendPoints[0].x} 180 Z`
-    : "";
+  // Biểu đồ cột thay cho đường cong: Canvas App không vẽ được đường mượt, còn
+  // một cột = một rectangle có Height tỷ lệ thì dựng lại được y hệt.
   const maxFailCount = Math.max(1, ...topFails.map((item) => item.count));
   const productBreakdown = (
     ["GearBox", "Motor", "GearMotor"] as ProductType[]
@@ -5031,17 +5055,14 @@ function Reports({ id }: { id?: string }) {
       percent: Math.round((count / Math.max(1, uniqueSerials)) * 100),
     };
   });
-  const productColors = ["var(--navy700)", "var(--success)", "var(--warning)"];
-  let productCursor = 0;
-  const productGradient = uniqueSerials
-    ? `conic-gradient(${productBreakdown
-        .map((item, index) => {
-          const start = productCursor;
-          productCursor += (item.count / uniqueSerials) * 100;
-          return `${productColors[index]} ${start}% ${productCursor}%`;
-        })
-        .join(", ")})`
-    : "#edf1f5";
+  // Thanh ngang xếp chồng thay cho biểu đồ tròn: Canvas App không vẽ được cung
+  // tròn, nhưng một hàng rectangle chia theo tỷ lệ thì dựng được nguyên vẹn.
+  const productColors = [
+    "var(--clr-navy-700)",
+    "var(--clr-success)",
+    "var(--clr-warning)",
+  ];
+  const productSegments = productBreakdown.filter((item) => item.count > 0);
   const lineQuality = Array.from(
     new Set([
       ...qualityUnits.map((unit) => unit.operator.line),
@@ -5122,7 +5143,7 @@ function Reports({ id }: { id?: string }) {
           <input
             value={machine}
             onChange={(event) => setMachine(event.target.value)}
-            placeholder="Serial, Part No. hoặc mô tả"
+            placeholder="Bắt đầu bằng Serial, Part No. hoặc mô tả"
           />
         </Field>
         <Field label="Loại sản phẩm">
@@ -5216,8 +5237,8 @@ function Reports({ id }: { id?: string }) {
               Tỷ lệ Pass
             </span>
           </header>
-          <div className="quality-line-chart">
-            <div className="quality-y-axis" aria-hidden="true">
+          <div className="trend-chart-body">
+            <div className="trend-scale" aria-hidden="true">
               <span>100%</span>
               <span>75%</span>
               <span>50%</span>
@@ -5225,51 +5246,32 @@ function Reports({ id }: { id?: string }) {
               <span>0%</span>
             </div>
             {trend.length ? (
-              <>
-                <svg
-                  viewBox="0 0 640 210"
-                  preserveAspectRatio="none"
-                  role="img"
-                  aria-label="Biểu đồ đường tỷ lệ Pass theo ngày"
-                >
-                  <defs>
-                    <linearGradient id="qualityTrendArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#1e5b91" stopOpacity="0.22" />
-                      <stop offset="100%" stopColor="#1e5b91" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
-                  {[25, 50, 75, 100].map((rate) => (
-                    <line
-                      className="chart-grid-line"
-                      key={rate}
-                      x1="40"
-                      x2="608"
-                      y1={180 - (rate / 100) * 156}
-                      y2={180 - (rate / 100) * 156}
-                    />
-                  ))}
-                  <path className="trend-area" d={trendAreaPath} />
-                  <path className="trend-line" d={trendPath} />
-                  {trendPoints.map((point) => (
-                    <g key={point.date}>
-                      <circle className="trend-point" cx={point.x} cy={point.y} r="5" />
-                      <text className="trend-value" x={point.x} y={point.y - 13}>
-                        {point.rate}%
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-                <div className="quality-x-axis">
-                  {trend.map((item) => (
-                    <span key={item.date}>
+              <div
+                className="trend-columns"
+                role="img"
+                aria-label="Biểu đồ cột tỷ lệ Pass theo ngày"
+              >
+                {[100, 75, 50, 25].map((rate) => (
+                  <i
+                    className="chart-grid-line"
+                    key={rate}
+                    style={{ bottom: `${rate}%` }}
+                    aria-hidden="true"
+                  />
+                ))}
+                {trend.map((item) => (
+                  <div className="trend-column" key={item.date}>
+                    <b>{item.rate}%</b>
+                    <i style={{ height: `${Math.max(item.rate, 1)}%` }} />
+                    <small>
                       {new Intl.DateTimeFormat("vi-VN", {
                         day: "2-digit",
                         month: "2-digit",
                       }).format(new Date(`${item.date}T00:00:00`))}
-                    </span>
-                  ))}
-                </div>
-              </>
+                    </small>
+                  </div>
+                ))}
+              </div>
             ) : (
               <Empty>Không có dữ liệu trong phạm vi lọc.</Empty>
             )}
@@ -5283,23 +5285,40 @@ function Reports({ id }: { id?: string }) {
               <p>Số sản phẩm duy nhất trong kỳ</p>
             </div>
           </header>
-          <div className="product-donut-layout">
-            <div
-              className="product-donut"
-              style={{ background: productGradient }}
-              role="img"
-              aria-label={`Tổng cộng ${uniqueSerials} sản phẩm`}
-            >
-              <div>
-                <strong>{uniqueSerials}</strong>
-                <span>sản phẩm</span>
-              </div>
+          <div className="product-mix-layout">
+            <div className="product-mix-total">
+              <strong>{uniqueSerials}</strong>
+              <span>sản phẩm duy nhất</span>
             </div>
-            <div className="donut-legend">
+            {productSegments.length ? (
+              <div
+                className="product-mix-bar"
+                role="img"
+                aria-label={productSegments
+                  .map((item) => `${item.type} ${item.count}`)
+                  .join(", ")}
+              >
+                {productSegments.map((item) => (
+                  <i
+                    key={item.type}
+                    style={{
+                      flexGrow: item.count,
+                      backgroundColor:
+                        productColors[
+                          productBreakdown.findIndex((x) => x.type === item.type)
+                        ],
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="product-mix-bar empty" />
+            )}
+            <div className="mix-legend">
               {productBreakdown.map((item, index) => (
                 <div key={item.type}>
                   <span
-                    className="donut-dot"
+                    className="mix-dot"
                     style={{ backgroundColor: productColors[index] }}
                   />
                   <b>{item.type}</b>
@@ -5751,6 +5770,7 @@ function Templates() {
                 className={`version version-${template.status.toLowerCase()} ${template.id === selectedTemplate.id ? "selected" : ""} ${template.status === "Active" ? "active" : ""}`}
                 onClick={() => setSelectedTemplateId(template.id)}
               >
+                <i className="version-dot" aria-hidden="true" />
                 <b>{template.version}</b>
                 <span>{templateStatusLabel[template.status]}</span>
                 <small>
@@ -6601,12 +6621,8 @@ function Admin() {
     setAdminPassword("");
     setUserError("");
   };
-  const normalizedUserQuery = normalizeBusinessValue(userQuery);
   const visibleUsers = users.filter((user) =>
-    !normalizedUserQuery ||
-    normalizeBusinessValue(`${user.id} ${user.name} ${user.email}`).includes(
-      normalizedUserQuery,
-    ),
+    matchesSearchPrefix(userQuery, user.id, user.name, user.email),
   );
   return (
     <>
@@ -6649,13 +6665,25 @@ function Admin() {
               <input
                 value={userQuery}
                 onChange={(event) => setUserQuery(event.target.value)}
-                placeholder="Tìm mã, tên hoặc email nhân viên..."
+                placeholder="Bắt đầu bằng mã, tên hoặc email nhân viên..."
               />
             </div>
             <button className="btn primary" onClick={openAddUser}>
               + Thêm người dùng
             </button>
           </div>
+          {userError && (
+            <div className="alert error" role="alert">
+              {userError}
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setUserError("")}
+              >
+                Đóng
+              </button>
+            </div>
+          )}
           <div className="table-wrap">
             <table>
               <thead>
@@ -6726,7 +6754,9 @@ function Admin() {
                         </button>
                         <button
                           className="text-btn"
-                          onClick={() => toggleUser(user.id)}
+                          onClick={() =>
+                            setUserError(toggleUser(user.id) ?? "")
+                          }
                         >
                           {user.active ? "Khóa" : "Mở khóa"}
                         </button>
@@ -7009,7 +7039,6 @@ function filterQualityNgCases(
     inspectionKind?: Inspection["kind"];
   },
 ): NgCase[] {
-  const normalizedMachine = scope.machine.trim().toLowerCase();
   const statusUnitKeys =
     scope.status === "All"
       ? null
@@ -7029,11 +7058,15 @@ function filterQualityNgCases(
     );
     const canonical = operator ?? source;
     const ngDate = localDateKey(ng.createdAt);
-    const machineText = `${canonical.serial} ${canonical.partId} ${canonical.partDescription}`.toLowerCase();
     return (
       (!scope.fromDate || ngDate >= scope.fromDate) &&
       (!scope.toDate || ngDate <= scope.toDate) &&
-      (!normalizedMachine || machineText.includes(normalizedMachine)) &&
+      matchesSearchPrefix(
+        scope.machine,
+        canonical.serial,
+        canonical.partId,
+        canonical.partDescription,
+      ) &&
       (scope.productType === "All" || canonical.productType === scope.productType) &&
       (scope.line === "All" || canonical.line === scope.line) &&
       (!scope.approverId || source.approverId === scope.approverId) &&

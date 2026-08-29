@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
+
+shots/
+
+# Cong cu tu dong hoa/E2E (dieu khien Chrome, va flow) - khong thuoc nguon mockup
+scripts/
+e2e-photo*.png

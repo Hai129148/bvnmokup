@@ -81,8 +81,9 @@ export interface StoreValue {
     reason: string,
   ) => string | null;
   updateConfig: (patch: Partial<AppConfig>) => void;
-  toggleUser: (id: string) => void;
-  changeUserRole: (id: string, role: Role) => void;
+  /** Trả về thông báo lỗi, hoặc null nếu thành công — như mọi hàm ghi khác. */
+  toggleUser: (id: string) => string | null;
+  changeUserRole: (id: string, role: Role) => string | null;
   addUser: (user: User) => string | null;
   updateUser: (id: string, patch: Partial<Omit<User, "id">>) => string | null;
   changeOwnPassword: (

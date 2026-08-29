@@ -15,7 +15,7 @@ import {
   voidInspectionRecord,
 } from "./storeLogic";
 import {
-  getOperatorPoItemProgress,
+  getOperatorOrderProgress,
   inspectionUniqueKey,
   tryReserveInspectionKey,
 } from "./domain";
@@ -122,10 +122,9 @@ describe("nhắc việc và phạm vi bản nháp", () => {
     expect(cancelled.results[0].photos).toEqual([]);
     expect(cancelled.operatorSignatureData).toBeUndefined();
     expect(
-      getOperatorPoItemProgress(
+      getOperatorOrderProgress(
         [cancelled],
         cancelled.poNumber,
-        cancelled.partId,
         cancelled.poQuantity,
       ).reserved,
     ).toBe(0);
@@ -242,10 +241,9 @@ describe("nhắc việc và phạm vi bản nháp", () => {
     });
     expect(voided.results[0].photos).toEqual(["fail.jpg"]);
     expect(
-      getOperatorPoItemProgress(
+      getOperatorOrderProgress(
         [voided],
         voided.poNumber,
-        voided.partId,
         voided.poQuantity,
       ).reserved,
     ).toBe(0);

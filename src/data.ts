@@ -78,10 +78,10 @@ export const config: AppConfig = {
   qaSamplingRules: {
     GearBox: { enabled: true, rate: 100 },
     Motor: { enabled: true, rate: 10 },
-    GearMotor: { enabled: false, rate: 100 },
+    GearMotor: { enabled: true, rate: 100 },
   },
-  maxPhotos: 6,
-  maxOverallPhotos: 3,
+  maxPhotos: 3,
+  maxOverallPhotos: 6,
   templateVersion: 'v1.2',
   approvalEscalationHours: 8,
 }
@@ -209,20 +209,31 @@ const opPartiallyConfirmed = operatorRecord('OP-DEMO-PARTIAL-CONFIRM', 'OP-2026-
 const qaWaitingSupervisor = qaRecord('QA-DEMO-WAIT-SUPERVISOR', 'QA-2026-0065', opPartiallyConfirmed.serial, 'Motor', opPartiallyConfirmed.id, {
   poNumber: opPartiallyConfirmed.poNumber, poQuantity: opPartiallyConfirmed.poQuantity, status: 'PendingSupervisorConfirmation', results: completedResults(), signedBy: 'QA001', signedAt: at(20, '04:30'), createdAt: at(20, '04:00'), updatedAt: at(20, '05:20'),
 })
-const opShipped = operatorRecord('OP-DEMO-SHIPPED', 'OP-2026-0108', 'GBX-260819-108', 'GearBox', {
-  poNumber: 'PO-GB-2026-308', poQuantity: 3, status: 'ShipmentOK', results: completedResults(), signedBy: 'OP001', signedAt: at(19, '02:00'), operatorSignatureData: demoSignature, supervisorSignatureData: demoSignature, supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '01:20'), updatedAt: at(19, '04:20'),
+// Vòng R1 của PO-GB-2026-308: Operator Pass còn QA ghi nhận Fail tại điểm 11.
+// Hai Supervisor đều đã ký nên NG được mở ra để tái kiểm.
+const opShippedR1 = operatorRecord('OP-DEMO-SHIPPED-R1', 'OP-2026-0100', 'GBX-260819-108', 'GearBox', {
+  poNumber: 'PO-GB-2026-308', poQuantity: 3, status: 'CrossCheckFailed', results: completedResults(), signedBy: 'OP001', signedAt: at(18, '02:00'), operatorSignatureData: demoSignature, supervisorSignatureData: demoSignature, supervisorSignedAt: at(18, '04:00'), createdAt: at(18, '01:10'), updatedAt: at(18, '04:10'),
+})
+const qaShippedR1 = qaRecord('QA-DEMO-SHIPPED-R1', 'QA-2026-0060', opShippedR1.serial, 'GearBox', opShippedR1.id, {
+  poNumber: opShippedR1.poNumber, poQuantity: opShippedR1.poQuantity, status: 'CrossCheckFailed', results: completedResults([11]), signedBy: 'QA001', signedAt: at(18, '03:00'), supervisorSignatureData: demoSignature, supervisorSignedAt: at(18, '04:10'), createdAt: at(18, '02:20'), updatedAt: at(18, '04:10'),
+})
+// Vòng R2 sau sửa chữa: kiểm lại toàn bộ điểm, hai bên đồng nhất và toàn Pass,
+// hai Supervisor ký lại nên NG đóng và sản phẩm đạt Shipment OK.
+const opShipped = operatorRecord('OP-DEMO-SHIPPED', 'OP-2026-0108', opShippedR1.serial, 'GearBox', {
+  poNumber: opShippedR1.poNumber, poQuantity: opShippedR1.poQuantity, round: 2, reinspectionOf: opShippedR1.id, status: 'ShipmentOK', results: completedResults(), signedBy: 'OP001', signedAt: at(19, '02:00'), operatorSignatureData: demoSignature, supervisorSignatureData: demoSignature, supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '01:20'), updatedAt: at(19, '04:20'),
 })
 const qaShipped = qaRecord('QA-DEMO-SHIPPED', 'QA-2026-0066', opShipped.serial, 'GearBox', opShipped.id, {
-  poNumber: opShipped.poNumber, poQuantity: opShipped.poQuantity, status: 'ShipmentOK', results: completedResults(), signedBy: 'QA001', signedAt: at(19, '03:10'), supervisorSignatureData: demoSignature, supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '02:30'), updatedAt: at(19, '04:20'),
+  poNumber: opShipped.poNumber, poQuantity: opShipped.poQuantity, round: 2, reinspectionOf: qaShippedR1.id, status: 'ShipmentOK', results: completedResults(), signedBy: 'QA001', signedAt: at(19, '03:10'), supervisorSignatureData: demoSignature, supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '02:30'), updatedAt: at(19, '04:20'),
 })
 
 export const seedInspections: Inspection[] = [
   opDraft, opWaitingQa, opForQaDraft, qaDraft, opPending, qaPending,
   opAwaitingSignature, qaAwaitingSignature, opNg, qaNg,
-  opPartiallyConfirmed, qaWaitingSupervisor, opShipped, qaShipped,
+  opPartiallyConfirmed, qaWaitingSupervisor,
+  opShippedR1, qaShippedR1, opShipped, qaShipped,
 ]
 export const seedNgCases: NgCase[] = [
   { id: 'NG-2026-0021', poNumber: opNg.poNumber, serial: opNg.serial, inspectionId: qaNg.id, operatorInspectionId: opNg.id, qaInspectionId: qaNg.id, round: 1, reason: 'Both', itemNos: [5, 8], description: buildNgDescription(opNg, qaNg, checklistItems), status: 'Open', comparisonOutcome: 'MismatchAndFail', ownerId: 'SUP001', createdAt: at(21, '09:10') },
   { id: 'NG-2026-0020', poNumber: opAwaitingSignature.poNumber, serial: opAwaitingSignature.serial, inspectionId: qaAwaitingSignature.id, operatorInspectionId: opAwaitingSignature.id, qaInspectionId: qaAwaitingSignature.id, round: 1, reason: 'Fail', itemNos: [11], description: buildNgDescription(opAwaitingSignature, qaAwaitingSignature, checklistItems), status: 'PendingSignatures', comparisonOutcome: 'ProductFail', ownerId: 'SUP001', createdAt: at(22, '07:20') },
-  { id: 'NG-2026-0018', poNumber: opShipped.poNumber, serial: opShipped.serial, inspectionId: qaShipped.id, operatorInspectionId: opShipped.id, qaInspectionId: qaShipped.id, round: 1, reason: 'Mismatch', itemNos: [11], description: 'Sai khác bề mặt sơn đã được tái kiểm và đóng.', status: 'Resolved', ownerId: 'SUP001', createdAt: at(18, '08:00'), resolvedAt: at(19, '01:00') },
+  { id: 'NG-2026-0018', poNumber: opShippedR1.poNumber, serial: opShippedR1.serial, inspectionId: qaShippedR1.id, operatorInspectionId: opShippedR1.id, qaInspectionId: qaShippedR1.id, round: 1, reason: 'Both', comparisonOutcome: 'MismatchAndFail', itemNos: [11], description: buildNgDescription(opShippedR1, qaShippedR1, checklistItems), status: 'Resolved', ownerId: 'SUP001', createdAt: at(18, '04:10'), resolvedAt: at(19, '04:20'), resolvedRound: 2, resolutionOperatorInspectionId: opShipped.id, resolutionQaInspectionId: qaShipped.id },
 ]

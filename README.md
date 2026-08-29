@@ -33,9 +33,10 @@ Mật khẩu chung: `demo`.
 - Ghi chú và vùng ảnh của từng điểm chỉ hiện khi chọn Fail; mọi Fail bắt buộc ghi chú và ít nhất một ảnh.
 - Sau checklist có ảnh tổng quan sản phẩm bắt buộc ít nhất một ảnh; Admin cấu hình riêng số ảnh tổng quan tối đa và số ảnh tối đa cho mỗi điểm.
 - Operator và QA đều ký thật, gửi và khóa phiếu độc lập; không phụ thuộc bên nào thực hiện trước.
-- Operator và QA đều lưu `Production Order`, `Part No.` và `Quantity` trên từng phiếu một sản phẩm. Một PO được phép có nhiều Part No.; Quantity áp dụng theo dòng `PO + Part No.`.
+- Operator và QA đều lưu `Production Order`, `Part No.` và `Quantity` trên từng phiếu một sản phẩm. Một Production Order chỉ gắn với đúng một Part No.; Quantity áp dụng cho cả PO. Khi nhập một PO đã có phiếu trước, Part No., mô tả, khách hàng và Quantity được kế thừa và khóa, không cho nhập Part No. thứ hai cho cùng PO.
 - QA tự lấy sản phẩm thực tế, nhập hoặc quét Production Order + serial như Operator; hệ thống ghép cặp sau bằng Production Order + Serial + vòng kiểm tra.
-- Chỉ tiêu QA: Admin bật loại sản phẩm nào thì QA chỉ thấy loại đó; tỷ lệ lấy mẫu được cấu hình riêng theo từng loại và làm tròn lên từ Quantity của dòng PO. QA được lấy vượt mẫu tối thiểu với cảnh báo; Operator không được vượt Quantity.
+- Chỉ tiêu QA: Admin bật loại sản phẩm nào thì QA chỉ thấy loại đó; tỷ lệ lấy mẫu được cấu hình riêng theo từng loại và làm tròn lên từ Quantity của PO. QA được lấy vượt mẫu tối thiểu với cảnh báo; Operator không được vượt Quantity.
+- Cấu hình mặc định của app: tỷ lệ lấy mẫu QA GearBox 100%, Motor 10%, GearMotor 100%, cả ba loại đều được bật; tối đa 3 ảnh cho mỗi điểm kiểm tra, tối đa 6 ảnh tổng quan; ngưỡng cảnh báo Supervisor xác nhận quá hạn là 8 giờ.
 - Bản nháp giữ chỗ chỉ tiêu và khóa định danh `PO + Serial + Role + Round` cho tới khi chính người tạo chủ động hủy. Khi hủy, hệ thống xóa ảnh/chữ ký chưa gửi và trả lại ngay chỉ tiêu cùng khóa; không có tự hủy theo thời gian.
 - Đối chiếu ngay khi đủ hai phiếu đã gửi, không chờ chữ ký Supervisor.
 - Khi đủ hai phiếu cùng vòng, hệ thống đối chiếu và ghi nhận kết luận NG nội bộ ngay. NG chỉ hiện để tái kiểm sau khi Supervisor Operator và Supervisor QA đều ký phiếu thuộc trách nhiệm của mình.
@@ -54,7 +55,7 @@ Mật khẩu chung: `demo`.
 
 ## Kiến trúc chuyển đổi
 
-`dataverse.ts` chuẩn hóa dữ liệu mock thành các bảng `bvn_inspection`, `bvn_inspectionresult`, `bvn_ngcase`, `bvn_orderworksession`, `bvn_checklistitem`, `bvn_userprofile`, `bvn_appconfig` và `lib_Evidence`. Ảnh tổng quan dùng `EvidenceType = ProductOverview`, tách khỏi ảnh từng điểm; mỗi evidence có `InspectionId`, `PointCode`, `Round`, người/thời điểm tạo và cờ xoá mềm. Evidence đã xoá không hydrate lại vào UI nhưng metadata vẫn được giữ để audit. `domain.ts` chứa quy tắc thuần; `store.tsx` là lớp dữ liệu/trạng thái thay thế được. Khi triển khai thật, có thể đổi persistence localStorage sang Dataverse connector mà không đổi luồng màn hình.
+`dataverse.ts` chuẩn hóa dữ liệu mock thành các bảng `bvn_inspection`, `bvn_inspectionresult`, `bvn_ngcase`, `bvn_orderworksession`, `bvn_checklistitem`, `bvn_userprofile`, `bvn_appconfig` và `lib_Evidence`. Ảnh tổng quan dùng `EvidenceType = ProductOverview`, tách khỏi ảnh từng điểm; mỗi evidence có `InspectionId`, `PointCode`, `Round`, người/thời điểm tạo và cờ xoá mềm. Evidence đã xoá không hydrate lại vào UI nhưng metadata vẫn được giữ để audit. `domain.ts` chứa quy tắc thuần, gồm `validateOrderConsistency` ràng buộc mỗi Production Order chỉ một Part No.; `store.tsx` là lớp dữ liệu/trạng thái thay thế được. Khi triển khai thật, có thể đổi persistence localStorage sang Dataverse connector mà không đổi luồng màn hình.
 
 Các nguyên tắc UI đang dùng để chuyển sang Canvas Apps:
 

@@ -19,11 +19,12 @@ import {
   evidenceQueueBlockReason,
   findInspectionCounterpart,
   findAssignedSupervisor,
-  getOperatorPoItemProgress,
+  getOperatorOrderProgress,
   getQaSamplingProgress,
   hasActiveInspectionUniqueKey,
   hasCrossCheckNonConformity,
-  inspectionPoItemKey,
+  inspectionOrderKey,
+  matchesSearchPrefix,
   latestRoundInspections,
   latestCompletedProductQualityUnits,
   latestConfirmedProductQualityUnits,
@@ -33,6 +34,7 @@ import {
   requiredSampleCount,
   transitionItemResult,
   tryReserveInspectionKey,
+  validateOrderConsistency,
   validateResumedOrderSession,
   validatePendingApprovalTransfer,
   validateInspectionOrderSession,
@@ -120,7 +122,7 @@ describe("nghiệp vụ checklist", () => {
     expect(findInspectionCounterpart([voidedQa, operator], operator)).toBeUndefined();
     expect(findInspectionCounterpart([voidedQa, freshQa, operator], operator)?.id).toBe(freshQa.id);
     expect(
-      getQaSamplingProgress([voidedQa], "PO-VOID-001", "MTR-A", "GearBox", 10, config).reserved,
+      getQaSamplingProgress([voidedQa], "PO-VOID-001", "GearBox", 10, config).reserved,
     ).toBe(0);
     expect(latestConfirmedProductQualityUnits([voidedQa])).toEqual([]);
   });
@@ -506,9 +508,10 @@ describe("nghiệp vụ checklist", () => {
   });
 
   it("tính chỉ tiêu QA theo Quantity của từng Production Order và làm tròn lên", () => {
+    // Cấu hình mặc định: GearBox 100%, Motor 10%, GearMotor 100%, cả ba đều bật.
     expect(requiredSampleCount("Motor", 101, config)).toBe(11);
     expect(requiredSampleCount("GearBox", 24, config)).toBe(24);
-    expect(requiredSampleCount("GearMotor", 24, config)).toBe(0);
+    expect(requiredSampleCount("GearMotor", 24, config)).toBe(24);
   });
 
   it("chỉ tính chỉ tiêu cho loại sản phẩm Admin đã bật", () => {
@@ -856,7 +859,6 @@ describe("nghiệp vụ checklist", () => {
       getQaSamplingProgress(
         [qaFirst, duplicateSerial, draftSecondSample, reinspection],
         "PO-QA-FIRST",
-        qaFirst.partId,
         "Motor",
         20,
         config,
@@ -941,23 +943,133 @@ describe("nghiệp vụ checklist", () => {
     ).toBe(true);
   });
 
-  it("tách Quantity theo PO và Part No thay vì gộp các Part No", () => {
-    const firstPart = makeInspection("SER-A", "Operator", {
+  it("gộp Quantity theo Production Order vì mỗi PO chỉ có một Part No", () => {
+    const firstSerial = makeInspection("SER-A", "Operator", {
       poNumber: "PO-MULTI",
       partId: "PART-A",
       poQuantity: 8,
       signedAt: "2026-08-25T08:00:00.000Z",
     });
-    const otherPart = makeInspection("SER-B", "Operator", {
+    // Dữ liệu lệch Part No. vẫn phải rơi vào đúng một chỉ tiêu của PO,
+    // thay vì lặng lẽ tách thành hai dòng đơn hàng như quy tắc cũ.
+    const mistypedPart = makeInspection("SER-B", "Operator", {
       poNumber: "PO-MULTI",
       partId: "PART-B",
-      poQuantity: 7,
+      poQuantity: 8,
       signedAt: "2026-08-25T08:00:00.000Z",
     });
-    expect(inspectionPoItemKey(firstPart)).not.toBe(inspectionPoItemKey(otherPart));
+    expect(inspectionOrderKey(firstSerial)).toBe(
+      inspectionOrderKey(mistypedPart),
+    );
     expect(
-      getOperatorPoItemProgress([firstPart, otherPart], "PO-MULTI", "PART-A", 8),
-    ).toMatchObject({ completed: 1, reserved: 1, target: 8 });
+      getOperatorOrderProgress([firstSerial, mistypedPart], "PO-MULTI", 8),
+    ).toMatchObject({ completed: 2, reserved: 2, target: 8 });
+  });
+
+  it("trả về null khi Production Order chưa có phiếu nào", () => {
+    const input = makeInspection("SER-NEW-ORDER", "Operator", {
+      poNumber: "PO-NEW-ORDER",
+      partId: "PART-NEW",
+      poQuantity: 10,
+    });
+    const otherOrder = makeInspection("SER-OTHER-ORDER", "Operator", {
+      poNumber: "PO-OTHER-ORDER",
+      partId: "PART-OTHER",
+      poQuantity: 4,
+    });
+    expect(validateOrderConsistency([], input)).toBeNull();
+    expect(validateOrderConsistency([otherOrder], input)).toBeNull();
+  });
+
+  it("chặn nhập hai Part No. khác nhau cho cùng một Production Order", () => {
+    const existing = makeInspection("SER-ONE-PART", "Operator", {
+      poNumber: "PO-ONE-PART",
+      partId: "PART-A",
+      poQuantity: 12,
+    });
+    // Ràng buộc chính: mỗi Production Order chỉ gắn với đúng một Part No.,
+    // và thông điệp phải nêu Part No. đã ghi nhận để người nhập sửa đúng chỗ.
+    const error = validateOrderConsistency([existing], {
+      ...existing,
+      partId: "PART-B",
+    });
+    expect(error).toContain("PART-A");
+    expect(error).toContain("Part No.");
+    expect(
+      validateOrderConsistency([existing], { ...existing, partId: "part-a" }),
+    ).toBeNull();
+  });
+
+  it("bắt các trường đầu phiếu của cùng Production Order phải thống nhất", () => {
+    const existing = makeInspection("SER-ORDER-HEADER", "Operator", {
+      poNumber: "PO-ORDER-HEADER",
+      partId: "PART-HEADER",
+      poQuantity: 12,
+      productType: "GearBox",
+      partDescription: "Hộp số A",
+      customer: "BVN",
+    });
+    expect(
+      validateOrderConsistency([existing], {
+        ...existing,
+        productType: "Motor",
+      }),
+    ).toContain("loại GearBox");
+    expect(
+      validateOrderConsistency([existing], { ...existing, poQuantity: 13 }),
+    ).toContain("Quantity");
+    expect(
+      validateOrderConsistency([existing], {
+        ...existing,
+        partDescription: "Hộp số B",
+      }),
+    ).toContain("Mô tả sản phẩm");
+    expect(
+      validateOrderConsistency([existing], {
+        ...existing,
+        customer: "Khách khác",
+      }),
+    ).toContain("Khách hàng");
+    expect(validateOrderConsistency([existing], existing)).toBeNull();
+  });
+
+  it("bỏ qua phiếu Cancelled và Voided khi tìm phiếu tham chiếu của PO", () => {
+    const cancelled = makeInspection("SER-ORDER-CANCELLED", "Operator", {
+      poNumber: "PO-ORDER-STALE",
+      partId: "PART-OLD",
+      poQuantity: 12,
+      status: "Cancelled",
+    });
+    const voided = makeInspection("SER-ORDER-VOIDED", "Operator", {
+      poNumber: "PO-ORDER-STALE",
+      partId: "PART-OLD",
+      poQuantity: 12,
+      status: "Voided",
+    });
+    const input = { ...cancelled, partId: "PART-NEW", status: "Draft" as const };
+    expect(validateOrderConsistency([cancelled, voided], input)).toBeNull();
+    expect(
+      validateOrderConsistency(
+        [
+          cancelled,
+          voided,
+          { ...cancelled, id: "OP-ORDER-ACTIVE", status: "Draft" as const },
+        ],
+        input,
+      ),
+    ).toContain("PART-OLD");
+  });
+
+  it("không so sánh phiếu đang sửa với chính nó", () => {
+    const editing = makeInspection("SER-ORDER-SELF", "Operator", {
+      id: "OP-ORDER-SELF",
+      poNumber: "PO-ORDER-SELF",
+      partId: "PART-SELF",
+      poQuantity: 12,
+    });
+    const changed = { ...editing, partId: "PART-SELF-2" };
+    expect(validateOrderConsistency([editing], changed)).toContain("PART-SELF");
+    expect(validateOrderConsistency([editing], changed, editing.id)).toBeNull();
   });
 
   it("bản nháp giữ chỗ cho đến khi người tạo hủy", () => {
@@ -979,10 +1091,9 @@ describe("nghiệp vụ checklist", () => {
       status: "Cancelled",
     });
     expect(
-      getOperatorPoItemProgress(
+      getOperatorOrderProgress(
         [activeDraft, manuallyCancelledDraft, cancelledDraft],
         "PO-DRAFT",
-        "PART-DRAFT",
         10,
       ),
     ).toMatchObject({ completed: 0, reserved: 1, target: 10 });
@@ -1163,3 +1274,30 @@ describe("nghiệp vụ checklist", () => {
     ).toContain("chưa có liên kết");
   });
 });
+  it("tìm kiếm khớp theo tiền tố trên từng trường, không phải chứa chuỗi ghép", () => {
+    const serial = "GBX-260824-101";
+    const partId = "GB-120-PL-STD";
+    const desc = "Planetary gearbox";
+
+    // Khớp tiền tố của bất kỳ trường nào.
+    expect(matchesSearchPrefix("GBX", serial, partId, desc)).toBe(true);
+    expect(matchesSearchPrefix("gb-120", serial, partId, desc)).toBe(true);
+    expect(matchesSearchPrefix("planetary", serial, partId, desc)).toBe(true);
+
+    // Không còn khớp kiểu "chứa" ở giữa chuỗi — đây chính là thay đổi hành vi
+    // bắt buộc để giữ delegation trên Dataverse.
+    expect(matchesSearchPrefix("260824", serial, partId, desc)).toBe(false);
+    expect(matchesSearchPrefix("gearbox", serial, partId, desc)).toBe(false);
+
+    // Không được ghép các trường rồi khớp bắc cầu qua ranh giới trường.
+    expect(matchesSearchPrefix("101 GB-120", serial, partId, desc)).toBe(false);
+
+    // Chuỗi rỗng hoặc chỉ khoảng trắng nghĩa là không lọc.
+    expect(matchesSearchPrefix("", serial)).toBe(true);
+    expect(matchesSearchPrefix("   ", serial)).toBe(true);
+
+    // Bỏ qua trường trống mà không lỗi.
+    expect(matchesSearchPrefix("GBX", undefined, serial)).toBe(true);
+    expect(matchesSearchPrefix("ZZZ", undefined, "")).toBe(false);
+  });
+

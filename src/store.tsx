@@ -19,9 +19,18 @@ import {
   workShifts as initialWorkShifts,
 } from "./data";
 import {
+  appConfigFromDataverse,
+  approvalAuditsFromDataverse,
+  checklistItemsFromDataverse,
+  checklistTemplatesFromDataverse,
   inspectionsFromDataverse,
   ngCasesFromDataverse,
+  notificationsFromDataverse,
+  orderSessionsFromDataverse,
+  productionLinesFromDataverse,
   toDataverseSnapshot,
+  usersFromDataverse,
+  workShiftsFromDataverse,
   type DataverseSnapshot,
 } from "./dataverse";
 import {
@@ -45,11 +54,11 @@ import {
   compareInspections,
   findAssignedSupervisor,
   findInspectionCounterpart,
-  getOperatorPoItemProgress,
+  getOperatorOrderProgress,
   getQaSamplingProgress,
   hasActiveInspectionUniqueKey,
   hasCrossCheckNonConformity,
-  inspectionPoItemKey,
+  inspectionOrderKey,
   inspectionUniqueKey,
   isActiveDraftReservation,
   isQaSamplingEnabled,
@@ -57,6 +66,7 @@ import {
   normalizeBusinessValue,
   requiredSampleCount,
   tryReserveInspectionKey,
+  validateOrderConsistency,
   validatePendingApprovalTransfer,
   validateInspectionOrderSession,
   validateResumedOrderSession,
@@ -99,8 +109,8 @@ function normalizeConfig(value: LegacyAppConfig): AppConfig {
   return {
     // Fail và các điểm được cấu hình bắt buộc ảnh luôn cần
     // có khả năng lưu ít nhất một ảnh.
-    maxPhotos: Math.max(1, value.maxPhotos ?? 6),
-    maxOverallPhotos: Math.max(1, value.maxOverallPhotos ?? 3),
+    maxPhotos: Math.max(1, value.maxPhotos ?? 3),
+    maxOverallPhotos: Math.max(1, value.maxOverallPhotos ?? 6),
     templateVersion: value.templateVersion ?? "v1.2",
     approvalEscalationHours: value.approvalEscalationHours ?? 8,
     qaSamplingRules: {
@@ -115,51 +125,12 @@ function normalizeConfig(value: LegacyAppConfig): AppConfig {
       ),
       GearMotor: normalizeSamplingRule(
         value.qaSamplingRules?.GearMotor ?? {
-          enabled: false,
+          enabled: true,
           rate: value.gearMotorSamplingRate ?? 100,
         },
       ),
     },
   };
-}
-
-type OrderLineInput = Pick<
-  Inspection,
-  "poNumber" | "partId" | "productType" | "poQuantity" | "partDescription" | "customer"
->;
-
-/**
- * Production Order cho phép nhiều Part No., nhưng cùng một PO + Part No. phải
- * luôn mô tả cùng một dòng đơn hàng. Ràng buộc này phải nằm tại service layer,
- * không chỉ dựa vào form Canvas.
- */
-function validateOrderLineConsistency(
-  inspections: Inspection[],
-  input: OrderLineInput,
-  excludeInspectionId?: string,
-): string | null {
-  const reference = inspections.find(
-    (item) =>
-      item.id !== excludeInspectionId &&
-      item.status !== "Cancelled" &&
-      item.status !== "Voided" &&
-      normalizeBusinessValue(item.poNumber) ===
-        normalizeBusinessValue(input.poNumber) &&
-      normalizeBusinessValue(item.partId) ===
-        normalizeBusinessValue(input.partId),
-  );
-  if (!reference) return null;
-  const sameText = (left: string, right: string) =>
-    normalizeBusinessValue(left) === normalizeBusinessValue(right);
-  if (reference.productType !== input.productType)
-    return `Dòng đơn hàng ${input.poNumber} · ${input.partId} đã được ghi nhận cho loại ${reference.productType}.`;
-  if (reference.poQuantity !== input.poQuantity)
-    return `Quantity của dòng đơn hàng ${input.poNumber} · ${input.partId} đã được ghi nhận là ${reference.poQuantity}.`;
-  if (!sameText(reference.partDescription, input.partDescription))
-    return `Part description của dòng đơn hàng ${input.poNumber} · ${input.partId} phải thống nhất với phiếu trước.`;
-  if (!sameText(reference.customer, input.customer))
-    return `Customer của dòng đơn hàng ${input.poNumber} · ${input.partId} phải thống nhất với phiếu trước.`;
-  return null;
 }
 
 function normalizeTemplates(items: ChecklistTemplate[]): ChecklistTemplate[] {
@@ -390,19 +361,20 @@ interface Persisted {
   approvalAudits: ApprovalAssignmentAudit[];
 }
 
+/**
+ * Một PO chỉ có một Part No., nên PO đã đủ để định danh phiên đơn hàng của một
+ * người trong một vai trò. Ghép thêm Part No./loại sản phẩm sẽ tạo ra hai phiên
+ * song song cho cùng một PO khi dữ liệu nhập lệch.
+ */
 function orderSessionKey(input: {
   userId: string;
   role: "Operator" | "QA";
-  productType: Inspection["productType"];
   poNumber: string;
-  partId: string;
 }): string {
   return [
     input.userId,
     input.role,
-    input.productType,
     normalizeBusinessValue(input.poNumber),
-    normalizeBusinessValue(input.partId),
   ].join("|");
 }
 
@@ -425,9 +397,7 @@ function upsertOrderSession(
   const key = orderSessionKey({
     userId,
     role: inspection.kind,
-    productType: inspection.productType,
     poNumber: inspection.poNumber,
-    partId: inspection.partId,
   });
   const existing = inspection.orderSessionId
     ? sessions.find(
@@ -490,16 +460,14 @@ function refreshOrderSessionProgress(
   if (!userId || inspection.round !== 1) return sessions;
   const progress =
     inspection.kind === "Operator"
-      ? getOperatorPoItemProgress(
+      ? getOperatorOrderProgress(
           inspections,
           inspection.poNumber,
-          inspection.partId,
           inspection.poQuantity,
         )
       : getQaSamplingProgress(
           inspections,
           inspection.poNumber,
-          inspection.partId,
           inspection.productType,
           inspection.poQuantity,
           config,
@@ -517,9 +485,7 @@ function refreshOrderSessionProgress(
           orderSessionKey({
             userId,
             role: inspection.kind,
-            productType: inspection.productType,
             poNumber: inspection.poNumber,
-            partId: inspection.partId,
           }),
       );
   const target = existing?.qaTarget ?? progress.target;
@@ -837,7 +803,7 @@ function initialState(): Persisted {
     if (raw) {
       const snapshot = JSON.parse(raw) as DataverseSnapshot;
       if (snapshot.schemaVersion === 2) {
-        const hasTemplateData = Boolean(snapshot.bvn_checklisttemplate?.length);
+        const hasTemplateData = Boolean(snapshot.bvnv2_checklisttemplate?.length);
         const storedInspections = inspectionsFromDataverse(snapshot).map(
           (inspection) =>
             hasTemplateData
@@ -859,22 +825,22 @@ function initialState(): Persisted {
               !storedInspections.some((current) => current.id === seed.id),
           ),
         ];
-        const restoredUsers = normalizeUsers(snapshot.bvn_userprofile);
-        const restoredConfig = normalizeConfig(snapshot.bvn_appconfig);
+        const restoredUsers = normalizeUsers(usersFromDataverse(snapshot));
+        const restoredConfig = normalizeConfig(appConfigFromDataverse(snapshot));
         const routedInspections = normalizeApproverAssignments(
           restoredInspections,
           restoredUsers,
         ).map(normalizeInspectionDraft);
-        const restoredOrderSessions =
-          snapshot.bvn_orderworksession?.length
-            ? snapshot.bvn_orderworksession
-            : deriveOrderSessions(routedInspections, restoredConfig);
+        const storedOrderSessions = orderSessionsFromDataverse(snapshot);
+        const restoredOrderSessions = storedOrderSessions.length
+          ? storedOrderSessions
+          : deriveOrderSessions(routedInspections, restoredConfig);
         const linkedInspections = attachLegacyOrderSessionLinks(
           routedInspections,
           restoredOrderSessions,
         );
         const restoredChecklistItems = hasTemplateData
-          ? normalizeChecklistItems(snapshot.bvn_checklistitem)
+          ? normalizeChecklistItems(checklistItemsFromDataverse(snapshot))
           : normalizeChecklistItems(checklistItems);
         const storedNgCases = ngCasesFromDataverse(snapshot);
         const restoredNgCases = refreshOpenNgDescriptions(
@@ -892,7 +858,7 @@ function initialState(): Persisted {
           linkedInspections,
           restoredChecklistItems,
         );
-        const storedNotifications = snapshot.bvn_notification ?? [];
+        const storedNotifications = notificationsFromDataverse(snapshot);
         const derivedNotifications = deriveInitialNotifications(
           linkedInspections,
           restoredNgCases,
@@ -908,17 +874,17 @@ function initialState(): Persisted {
           checklistItems: restoredChecklistItems,
           checklistTemplates:
             hasTemplateData
-              ? normalizeTemplates(snapshot.bvn_checklisttemplate!)
+              ? normalizeTemplates(checklistTemplatesFromDataverse(snapshot))
               : normalizeTemplates(checklistTemplates),
           config: restoredConfig,
           users: restoredUsers,
           productionLines: normalizeProductionLines(
-            snapshot.bvn_line,
+            productionLinesFromDataverse(snapshot),
             restoredUsers,
           ),
-          workShifts: normalizeWorkShifts(snapshot.bvn_shift, restoredUsers),
+          workShifts: normalizeWorkShifts(workShiftsFromDataverse(snapshot), restoredUsers),
           notifications: restoredNotifications,
-          approvalAudits: snapshot.bvn_approvalassignmentaudit ?? [],
+          approvalAudits: approvalAuditsFromDataverse(snapshot),
           orderSessions: restoredOrderSessions,
         };
       }
@@ -1098,7 +1064,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           state.orderSessions,
         );
         if (sessionError) return sessionError;
-        const lineError = validateOrderLineConsistency(
+        const lineError = validateOrderConsistency(
           state.inspections,
           inspection,
           inspection.id,
@@ -1190,7 +1156,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ),
           };
         });
-        notify(`${inspection.code} da duoc vo hieu hoa; du lieu cu duoc giu de truy vet.`);
+        notify(`${inspection.code} đã được vô hiệu hóa; dữ liệu cũ được giữ để truy vết.`);
         return null;
       },
       submitInspection: (inspection, signer) => {
@@ -1230,12 +1196,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   item.kind === "Operator" &&
                   item.round === 1 &&
                   Boolean(item.signedAt) &&
-                  inspectionPoItemKey(item) === inspectionPoItemKey(inspection),
+                  inspectionOrderKey(item) === inspectionOrderKey(inspection),
               )
               .map((item) => normalizeBusinessValue(item.serial)),
           );
           if (completedSerials.size >= inspection.poQuantity)
-            return `Dòng hàng ${inspection.poNumber} · ${inspection.partId} đã đủ ${inspection.poQuantity} sản phẩm Operator.`;
+            return `Production Order ${inspection.poNumber} đã đủ ${inspection.poQuantity} sản phẩm Operator.`;
         }
         const inspectionItems = state.checklistItems.filter(
           (item) =>
@@ -1323,7 +1289,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const sessionError = validateResumedOrderSession(resumedSession, data);
           if (sessionError) throw new Error(sessionError);
         }
-        const lineError = validateOrderLineConsistency(state.inspections, data);
+        const lineError = validateOrderConsistency(state.inspections, data);
         if (lineError) throw new Error(lineError);
         const counterpart = state.inspections.find(
           (item) =>
@@ -1351,15 +1317,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               "Checklist của phiếu QA đối ứng không khớp với snapshot của phiên đơn hàng này.",
             );
         }
-        const progress = getOperatorPoItemProgress(
+        const progress = getOperatorOrderProgress(
           state.inspections,
           data.poNumber,
-          data.partId,
           data.poQuantity,
         );
         if (progress.reserved >= progress.target)
           throw new Error(
-            `Dòng hàng ${data.poNumber} · ${data.partId} đã giữ đủ ${progress.target} sản phẩm Operator.`,
+            `Production Order ${data.poNumber} đã giữ đủ ${progress.target} sản phẩm Operator.`,
           );
         const template = counterpart
           ? state.checklistTemplates.find((item) => item.id === counterpart.templateId)
@@ -1443,7 +1408,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           throw new Error(
             `Loại ${data.productType} hiện chưa được bật lấy mẫu QA.`,
           );
-        const lineError = validateOrderLineConsistency(state.inspections, data);
+        const lineError = validateOrderConsistency(state.inspections, data);
         if (lineError) throw new Error(lineError);
         const counterpart = state.inspections.find(
           (item) =>
@@ -1834,7 +1799,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ),
           ],
         }));
-        notify(`Da chuyen nguoi ky phieu ${inspection.code} sang ${replacement.id}.`);
+        notify(`Đã chuyển người ký phiếu ${inspection.code} sang ${replacement.id}.`);
         return null;
       },
       updateConfig: (patch) =>
@@ -1844,7 +1809,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })),
       toggleUser: (id) => {
         const target = state.users.find((user) => user.id === id);
-        if (!target) return;
+        if (!target) return `Không tìm thấy người dùng ${id}.`;
         const pendingApproval = state.inspections.some(
           (inspection) =>
             inspection.approverId === id &&
@@ -1854,8 +1819,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             inspection.status !== "Voided",
         );
         if (target.active && pendingApproval) {
-          notify(`Khong the khoa ${id}: con phieu cho ky. Hay chuyen nguoi ky truoc.`);
-          return;
+          return `Không thể khóa ${id}: còn phiếu chờ ký. Hãy chuyển người ký trước.`;
         }
         if (!target.active) {
           const lineActive = state.productionLines.some(
@@ -1865,8 +1829,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             (shift) => shift.code === target.shift && shift.active,
           );
           if (!lineActive || !shiftActive) {
-            notify(`Khong the kich hoat ${id}: Line hoac Shift da ngung su dung.`);
-            return;
+            return `Không thể kích hoạt ${id}: Line hoặc Shift đã ngừng sử dụng.`;
           }
         }
         if (
@@ -1874,8 +1837,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           isSupervisorRole(target.role) &&
           state.users.some((user) => user.active && user.supervisorId === id)
         ) {
-          notify(`Không thể khóa ${id}: vẫn còn nhân viên đang được phân công.`);
-          return;
+          return `Không thể khóa ${id}: vẫn còn nhân viên đang được phân công.`;
         }
         setState((old) => ({
           ...old,
@@ -1883,10 +1845,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             user.id === id ? { ...user, active: !user.active } : user,
           ),
         }));
+        return null;
       },
       changeUserRole: (id, role) => {
         const current = state.users.find((user) => user.id === id);
-        if (!current) return;
+        if (!current) return `Không tìm thấy người dùng ${id}.`;
         const pendingApproval = state.inspections.some(
           (inspection) =>
             inspection.approverId === id && Boolean(inspection.signedAt) &&
@@ -1894,13 +1857,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             inspection.status !== "Voided",
         );
         if (isSupervisorRole(current.role) && current.role !== role && pendingApproval) {
-          notify(`Khong the doi vai tro ${id}: con phieu cho ky. Hay chuyen nguoi ky truoc.`);
-          return;
+          return `Không thể đổi vai trò ${id}: còn phiếu chờ ký. Hãy chuyển người ký trước.`;
         }
         setState((old) => ({
           ...old,
           users: old.users.map((user) => user.id === id ? { ...user, role } : user),
         }));
+        return null;
       },
       addUser: (user) => {
         if (
