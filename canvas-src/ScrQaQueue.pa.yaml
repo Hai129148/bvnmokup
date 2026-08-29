@@ -1,0 +1,3366 @@
+Screens:
+  ScrQaQueue:
+    Properties:
+      Fill: =clrCanvas
+      OnVisible: |-
+        =UpdateContext({ locDrawerOpen: App.Width >= 900, locProfileOpen: false, locProfileMsg: "", locNotifOpen: false });
+        Set(gblUnreadCount,
+          CountRows(Filter('BVN App Notifications',
+            bvnv2_RecipientId.bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid,
+            statuscode = 'Status Reason (BVN App Notifications)'.Unread)));
+        ClearCollect(colQaQTemplates,
+          Filter('Checklist Templates',
+            statecode = 'Status (Checklist Templates)'.Active,
+            bvnv2_publishedat > Date(2000, 1, 1)));
+        ClearCollect(colQaQSessions,
+          Filter('Order Work Sessions',
+            bvnv2_UserProfileId.bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid,
+            bvnv2_role = 'Role (Order Work Sessions)'.QA,
+            statuscode = 'Status Reason (Order Work Sessions)'.Active
+              || statuscode = 'Status Reason (Order Work Sessions)'.Paused));
+        UpdateContext({
+          locStep: 1, locProductType: "", locSessionId: "", locTemplateId: "",
+          locSeedPo: "", locSeedPart: "", locSeedSerial: "", locSeedQty: 0,
+          locSeedDesc: "", locSeedCustomer: "",
+          locRefFound: false, locRefPartId: "", locRefDesc: "", locRefCustomer: "", locRefQty: 0,
+          locProgReserved: 0, locProgCompleted: 0, locProgDrafts: 0,
+          locQaRate: 0, locQaTarget: 0,
+          locOverOpen: false, locOverAck: false,
+          locError: "", locScanOpen: false, locScanTarget: "", locSaving: false,
+          locDraftId: ""
+        });
+        If(gblCtxRepeatFromId <> "",
+          With({ src: LookUp('Inspections', bvnv2_inspectionid = GUID(gblCtxRepeatFromId)) },
+            UpdateContext({
+              locStep: 3,
+              locProductType: Text(src.bvnv2_producttype),
+              locTemplateId: Text(src.bvnv2_TemplateId.bvnv2_checklisttemplateid),
+              locSessionId: Text(src.bvnv2_OrderWorkSessionId.bvnv2_orderworksessionid),
+              locSeedPo: src.bvnv2_ponumber, locSeedPart: src.bvnv2_partid,
+              locSeedQty: src.bvnv2_poquantity, locSeedDesc: src.bvnv2_partdescription,
+              locSeedCustomer: Coalesce(src.bvnv2_customer, ""), locSeedSerial: ""
+            })));
+        If(gblCtxInspectionId <> "",
+          With({ d: LookUp('Inspections', bvnv2_inspectionid = GUID(gblCtxInspectionId)) },
+            If(IsBlank(d.bvnv2_inspectionid)
+               || d.statuscode <> 'Status Reason (Inspections)'.Draft
+               || d.bvnv2_inspectiontype <> 'Inspection Type (Inspections)'.QA
+               || Text(d.bvnv2_InspectorId.bvnv2_userprofileid) <> gblUserId,
+              UpdateContext({ locError: "Không tìm thấy phiếu nháp, hoặc bạn không có quyền mở phiếu này." }),
+              UpdateContext({
+                locStep: 3, locDraftId: gblCtxInspectionId,
+                locProductType: Text(d.bvnv2_producttype),
+                locTemplateId: Text(d.bvnv2_TemplateId.bvnv2_checklisttemplateid),
+                locSessionId: Text(d.bvnv2_OrderWorkSessionId.bvnv2_orderworksessionid),
+                locSeedPo: d.bvnv2_ponumber, locSeedPart: d.bvnv2_partid,
+                locSeedQty: d.bvnv2_poquantity, locSeedDesc: d.bvnv2_partdescription,
+                locSeedCustomer: Coalesce(d.bvnv2_customer, ""), locSeedSerial: d.bvnv2_unitserial
+              }))));
+        Set(gblCtxRepeatFromId, "");
+        Set(gblCtxInspectionId, "")
+    Children:
+      - conQaQRoot:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrCanvas
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutDirection: =LayoutDirection.Vertical
+            Width: =Parent.Width
+          Children:
+            - conQaQTopBar:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  Fill: =clrNavy950
+                  FillPortions: =0
+                  Height: =If(App.Width < 640, szTopbarCompact, szTopbar)
+                  LayoutAlignItems: =LayoutAlignItems.Center
+                  LayoutDirection: =LayoutDirection.Horizontal
+                  LayoutGap: =If(App.Width < 640, spc8, spc12)
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingLeft: =If(App.Width < 640, spc12, spc16)
+                  PaddingRight: =If(App.Width < 640, spc12, spc16)
+                Children:
+                  - icoQaQMenu:
+                      Control: Classic/Icon
+                      Properties:
+                        AccessibleLabel: =If(locDrawerOpen, "Đóng menu", "Mở menu")
+                        Color: =clrTextInverse
+                        Height: =szTouchTarget
+                        HoverColor: =clrSelected
+                        HoverFill: =clrNavy800
+                        Icon: =Icon.Hamburger
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: !locDrawerOpen, locNotifOpen: false })
+                        PaddingBottom: =10
+                        PaddingLeft: =10
+                        PaddingRight: =10
+                        PaddingTop: =10
+                        Width: =szTouchTarget
+                  - conQaQBrand:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =52
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        Width: =If(App.Width < 640, 68, 232)
+                      Children:
+                        - btnQaQBrandMark:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="BVN — về màn hình mặc định"
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrSurface
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =2
+                              Color: =clrTextInverse
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Bold
+                              Height: =36
+                              LayoutMinWidth: =56
+                              OnSelect: |-
+                                =If(gblRole = "Admin",
+                                  Navigate(ScrTemplates, ScreenTransition.None),
+                                  If(gblRole = "QualityManager",
+                                    Navigate(ScrQmDashboard, ScreenTransition.None),
+                                    Navigate(ScrDashboard, ScreenTransition.None)))
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              RadiusBottomLeft: =0
+                              RadiusBottomRight: =0
+                              RadiusTopLeft: =0
+                              RadiusTopRight: =0
+                              Size: =fntBodyLarge
+                              Text: ="BVN"
+                              Width: =56
+                        - conQaQBrandText:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              Height: =36
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =2
+                              LayoutJustifyContent: =LayoutJustifyContent.Center
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              Visible: =App.Width >= 640
+                            Children:
+                              - lblQaQBrandWord:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Online Checklist"
+                                    Color: =clrTextInverse
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: ="ONLINE CHECKLIST"
+                                    Wrap: =false
+                              - lblQaQBrandSub:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Quality Control"
+                                    Color: =clrNavy300
+                                    Font: =Font.'Segoe UI'
+                                    Height: =13
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: ="QUALITY CONTROL"
+                                    Wrap: =false
+                  - lblQaQContext:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Dây chuyền và ca làm việc"
+                        AlignInContainer: =AlignInContainer.Center
+                        Color: =clrNavy300
+                        Font: =Font.'Segoe UI'
+                        Height: =20
+                        LayoutMinWidth: =200
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntLabel
+                        Text: |-
+                          ="Line: " & gblLineName & "  ·  Ca: " & gblShiftName
+                        Visible: =App.Width >= 900
+                        Width: =180
+                        Wrap: =false
+                  - conQaQTopSpacer:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =Color.Transparent
+                        Height: =8
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                  - icoQaQBell:
+                      Control: Classic/Icon
+                      Properties:
+                        AccessibleLabel: ="Thông báo, " & gblUnreadCount & " chưa đọc"
+                        Color: =clrTextInverse
+                        Height: =szTouchTarget
+                        HoverColor: =clrSelected
+                        HoverFill: =clrNavy800
+                        Icon: =Icon.Bell
+                        OnSelect: |-
+                          =UpdateContext({ locNotifOpen: !locNotifOpen })
+                        PaddingBottom: =10
+                        PaddingLeft: =10
+                        PaddingRight: =10
+                        PaddingTop: =10
+                        Visible: =gblRole = "Operator" || gblRole = "QA" || gblRole = "SupervisorOperator" || gblRole = "SupervisorQA"
+                        Width: =szTouchTarget
+                  - bdgQaQUnread:
+                      Control: Badge
+                      Properties:
+                        AccessibleLabel: =Text(gblUnreadCount) & " thông báo chưa đọc"
+                        AlignInContainer: =AlignInContainer.Center
+                        Appearance: ='BadgeCanvas.Appearance'.Filled
+                        Content: =Text(gblUnreadCount)
+                        FontColor: =clrTextInverse
+                        FontSize: =fntLabel
+                        Height: =26
+                        Shape: ='BadgeCanvas.Shape'.Circular
+                        ThemeColor: ='BadgeCanvas.ThemeColor'.Danger
+                        Visible: =gblUnreadCount > 0 && icoQaQBell.Visible
+                        Width: =30
+                  - avtQaQUser:
+                      Control: Avatar
+                      Properties:
+                        AccessibleLabel: =gblCurrentUser.bvnv2_fullname
+                        AlignInContainer: =AlignInContainer.Center
+                        Appearance: ='Avatar.Appearance'.Colorful
+                        Height: =36
+                        Name: =gblCurrentUser.bvnv2_fullname
+                        Shape: ='Avatar.Shape'.Circular
+                        Width: =36
+                  - btnQaQProfile:
+                      Control: ModernButton
+                      Properties:
+                        AccessibleLabel: ="Mở thông tin cá nhân"
+                        AlignInContainer: =AlignInContainer.Center
+                        Appearance: =ButtonAppearance.Transparent
+                        Color: =clrTextInverse
+                        Font: =Font.'Segoe UI'
+                        Height: =If(App.Width < 900, szTouchTarget, 52)
+                        LayoutMinWidth: =If(App.Width < 900, 0, 200)
+                        OnSelect: |-
+                          =UpdateContext({ locProfileOpen: true, locProfileMsg: "", locDrawerOpen: false })
+                        Size: =fntBody
+                        Text: |-
+                          =If(App.Width < 900,
+                            gblCurrentUser.bvnv2_fullname,
+                            gblCurrentUser.bvnv2_fullname & " · " & RoleLabel(gblRole))
+                        Width: =If(App.Width < 900, 96, 240)
+            - conQaQBanners:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  Fill: =clrCanvas
+                  FillPortions: =0
+                  Height: |-
+                    =If(gblDraftSaveError <> "", 84, 0)
+                    + If(gblPersistenceError <> "", 104, 0)
+                    + If(gblDraftSaveError <> "" && gblPersistenceError <> "", spc8, 0)
+                    + spc16
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc8
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc8
+                  PaddingLeft: =If(App.Width >= 900, szSidebar + spc16, spc16)
+                  PaddingRight: =spc16
+                  PaddingTop: =spc8
+                  Visible: =gblDraftSaveError <> "" || gblPersistenceError <> ""
+                Children:
+                  - conQaQBannerDraft:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =clrWarningBorder
+                        BorderThickness: =1
+                        Fill: =clrWarningBg
+                        FillPortions: =0
+                        Height: =84
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingBottom: =spc12
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc12
+                        PaddingTop: =spc12
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =gblDraftSaveError <> ""
+                      Children:
+                        - conQaQBannerDraftText:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                            Children:
+                              - lblQaQBannerDraftTitle:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Bản nháp chưa được lưu"
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Color: =clrWarningText
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBodyLarge
+                                    Text: ="Bản nháp chưa được lưu."
+                                    Wrap: =false
+                              - lblQaQBannerDraftMsg:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chi tiết lỗi lưu bản nháp"
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    AutoHeight: =true
+                                    Color: =clrWarningText
+                                    Font: =Font.'Segoe UI'
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Coalesce(gblDraftSaveError, "Không thể lưu bản nháp trước khi rời màn hình.")
+                        - btnQaQBannerDraftClose:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Đóng cảnh báo bản nháp"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              Color: =clrWarningText
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              OnSelect: =Set(gblDraftSaveError, "")
+                              Size: =fntBody
+                              Text: ="Đóng"
+                              Width: =88
+                  - conQaQBannerPersist:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =clrDangerBorder
+                        BorderThickness: =1
+                        Fill: =clrDangerBg
+                        FillPortions: =0
+                        Height: =104
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =spc4
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingBottom: =spc12
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc12
+                        PaddingTop: =spc12
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =gblPersistenceError <> ""
+                      Children:
+                        - lblQaQBannerPersistTitle:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Dữ liệu chưa được lưu an toàn"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrDangerText
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =22
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBodyLarge
+                              Text: ="Dữ liệu chưa được lưu an toàn."
+                              Wrap: =false
+                        - lblQaQBannerPersistMsg:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Chi tiết lỗi lưu dữ liệu"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              AutoHeight: =true
+                              Color: =clrDangerText
+                              Font: =Font.'Segoe UI'
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBody
+                              Text: =gblPersistenceError
+            - conQaQContent:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  Fill: =clrCanvas
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc16
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  PaddingBottom: =spc24
+                  PaddingLeft: =If(App.Width >= 900 && locDrawerOpen, szSidebar + spc24, If(App.Width < 640, spc12, spc24))
+                  PaddingRight: =If(App.Width < 640, spc12, spc24)
+                  PaddingTop: =spc16
+                Children:
+                  - conQaQHead:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        BorderStyle: =BorderStyle.None
+                        Fill: =Color.Transparent
+                        FillPortions: =0
+                        Height: =18 + spc8 + If(App.Width < 1412, 2 * szTouchTarget + spc8, szTouchTarget)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - lblQaQEyebrow:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Bước hiện tại của quy trình kiểm tra QA"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrTextMuted
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =18
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntLabel
+                              Text: |-
+                                =Switch(locStep,
+                                  1, "QA · BƯỚC 1/3",
+                                  2, "QA · " & Upper(locProductType) & " · BƯỚC 2/3",
+                                  "QA · BƯỚC 3/3")
+                              Wrap: =false
+                        - conQaQHeadRow:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderStyle: =BorderStyle.None
+                              Fill: =Color.Transparent
+                              FillPortions: =0
+                              Height: =If(App.Width < 1412, 2 * szTouchTarget + spc8, szTouchTarget)
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc8
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              LayoutWrap: =true
+                            Children:
+                              - lblQaQTitle:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Tiêu đề màn hình kiểm tra QA"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Color: =clrNavy900
+                                    FillPortions: =1
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =szTouchTarget
+                                    LayoutMinWidth: =220
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH2
+                                    Text: |-
+                                      =Switch(locStep,
+                                        1, "Chọn loại sản phẩm kiểm tra",
+                                        2, "Tiếp tục đơn hàng " & locProductType,
+                                        If(locDraftId <> "", "Thông tin phiếu kiểm tra", "Tạo phiếu kiểm tra QA"))
+                                    Wrap: =false
+                              - btnQaQCancel:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Hủy bước hiện tại"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Appearance: =ButtonAppearance.Secondary
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szTouchTarget
+                                    OnSelect: |-
+                                      =If(locStep = 1 || locDraftId <> "",
+                                        Navigate(ScrDashboard, ScreenTransition.None),
+                                        locStep = 3 && CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = locProductType)) > 0,
+                                        UpdateContext({ locStep: 2 }),
+                                        UpdateContext({ locStep: 1 }))
+                                    Size: =fntBody
+                                    Text: ="Hủy"
+                              - btnQaQPickOther:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Chọn loại sản phẩm khác"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Appearance: =ButtonAppearance.Secondary
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szTouchTarget
+                                    LayoutMinWidth: =150
+                                    OnSelect: |-
+                                      =UpdateContext({ locStep: 1, locSessionId: "", locTemplateId: "" })
+                                    Size: =fntBody
+                                    Text: ="Chọn loại khác"
+                                    Visible: =locStep = 2
+                              - btnQaQCreateOrder:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Tạo đơn hàng mới cho loại đang chọn"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    BasePaletteColor: =clrNavy800
+                                    Color: =clrTextInverse
+                                    DisplayMode: |-
+                                      =If(IsBlank(LookUp(colQaQTemplates, Text(bvnv2_producttype) = locProductType))
+                                         || IsBlank(LookUp(colSamplingRules,
+                                              Text(bvnv2_producttype) = locProductType
+                                              && bvnv2_isenabled = 'Is Enabled (Sampling Rules)'.Enabled
+                                              && bvnv2_rate > 0)),
+                                        DisplayMode.Disabled,
+                                        DisplayMode.Edit)
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szTouchTarget
+                                    LayoutMinWidth: =200
+                                    OnSelect: |-
+                                      =UpdateContext({
+                                        locStep: 3, locSessionId: "", locSeedPo: "", locSeedPart: "", locSeedQty: 0,
+                                        locSeedDesc: "", locSeedCustomer: "", locSeedSerial: "",
+                                        locRefFound: false, locError: "", locOverAck: false,
+                                        locTemplateId: Text(LookUp(colQaQTemplates, Text(bvnv2_producttype) = locProductType).bvnv2_checklisttemplateid)
+                                      })
+                                    Size: =fntBody
+                                    Text: ="Tạo đơn hàng " & locProductType
+                                    Visible: =locStep = 2
+                  - conQaQStep1:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: |-
+                          =26 + spc12
+                          + If(CountRows(colQaQTemplates) = 0 && CountRows(colQaQSessions) = 0, 76 + spc12, 0)
+                          + If(App.Width < 1132, 3 * 146 + 2 * spc12, 146)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        Visible: =locStep = 1
+                      Children:
+                        - lblQaQStep1Section:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Bước 01, chọn loại sản phẩm"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrTextTertiary
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =26
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntLabel
+                              Text: ="01 / Loại sản phẩm · Chọn một loại để mở đúng biểu mẫu kiểm tra"
+                        - lblQaQStep1Empty:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Không có loại sản phẩm khả dụng"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrWarningText
+                              Fill: =clrWarningBg
+                              Font: =Font.'Segoe UI'
+                              Height: =76
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Chưa có loại sản phẩm khả dụng. Liên hệ Admin để kích hoạt template."
+                              Visible: =CountRows(colQaQTemplates) = 0 && CountRows(colQaQSessions) = 0
+                        - conQaQTypeGrid:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              FillPortions: =0
+                              Height: =If(App.Width < 1132, 3 * 146 + 2 * spc12, 146)
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc12
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              LayoutWrap: =true
+                            Children:
+                              - conQaQType1:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    DropShadow: =DropShadow.Semilight
+                                    Fill: =clrSurface
+                                    Height: =146
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =146
+                                    LayoutMinWidth: =240
+                                    PaddingBottom: =spc12
+                                    PaddingLeft: =spc12
+                                    PaddingRight: =spc12
+                                    PaddingTop: =spc12
+                                    RadiusBottomLeft: =radLg
+                                    RadiusBottomRight: =radLg
+                                    RadiusTopLeft: =radLg
+                                    RadiusTopRight: =radLg
+                                    Visible: |-
+                                      =(!IsBlank(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "GearBox"))
+                                        && !IsBlank(LookUp(colSamplingRules,
+                                             Text(bvnv2_producttype) = "GearBox"
+                                             && bvnv2_isenabled = 'Is Enabled (Sampling Rules)'.Enabled
+                                             && bvnv2_rate > 0)))
+                                      || CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = "GearBox")) > 0
+                                  Children:
+                                    - lblQaQType1Code:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Mã loại GearBox"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrNavy900
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Bold
+                                          Height: =36
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntH2
+                                          Text: ="GB"
+                                          Wrap: =false
+                                    - lblQaQType1Meta:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Thông tin biểu mẫu GearBox"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          Height: =34
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: |-
+                                            ="LOẠI 01 · GearBox" & Char(10)
+                                            & "Mở biểu mẫu GearBox · Checklist "
+                                            & Coalesce(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "GearBox").bvnv2_version, "—")
+                                    - btnQaQType1Pick:
+                                        Control: ModernButton
+                                        Properties:
+                                          AccessibleLabel: ="Chọn loại GearBox"
+                                          Align: =Align.Left
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Appearance: =ButtonAppearance.Transparent
+                                          Color: =clrAccentStrong
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szTouchTarget
+                                          OnSelect: |-
+                                            =UpdateContext({
+                                              locProductType: "GearBox",
+                                              locSessionId: "",
+                                              locTemplateId: Text(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "GearBox").bvnv2_checklisttemplateid),
+                                              locError: "",
+                                              locOverAck: false
+                                            });
+                                            UpdateContext({
+                                              locStep: If(CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = "GearBox")) > 0, 2, 3)
+                                            })
+                                          Size: =fntBody
+                                          Text: ="Chọn →"
+                                          Width: =Parent.Width - 2 * spc12
+                              - conQaQType2:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    DropShadow: =DropShadow.Semilight
+                                    Fill: =clrSurface
+                                    Height: =146
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =146
+                                    LayoutMinWidth: =240
+                                    PaddingBottom: =spc12
+                                    PaddingLeft: =spc12
+                                    PaddingRight: =spc12
+                                    PaddingTop: =spc12
+                                    RadiusBottomLeft: =radLg
+                                    RadiusBottomRight: =radLg
+                                    RadiusTopLeft: =radLg
+                                    RadiusTopRight: =radLg
+                                    Visible: |-
+                                      =(!IsBlank(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "Motor"))
+                                        && !IsBlank(LookUp(colSamplingRules,
+                                             Text(bvnv2_producttype) = "Motor"
+                                             && bvnv2_isenabled = 'Is Enabled (Sampling Rules)'.Enabled
+                                             && bvnv2_rate > 0)))
+                                      || CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = "Motor")) > 0
+                                  Children:
+                                    - lblQaQType2Code:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Mã loại Motor"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrNavy900
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Bold
+                                          Height: =36
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntH2
+                                          Text: ="MT"
+                                          Wrap: =false
+                                    - lblQaQType2Meta:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Thông tin biểu mẫu Motor"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          Height: =34
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: |-
+                                            ="LOẠI 02 · Motor" & Char(10)
+                                            & "Mở biểu mẫu Motor · Checklist "
+                                            & Coalesce(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "Motor").bvnv2_version, "—")
+                                    - btnQaQType2Pick:
+                                        Control: ModernButton
+                                        Properties:
+                                          AccessibleLabel: ="Chọn loại Motor"
+                                          Align: =Align.Left
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Appearance: =ButtonAppearance.Transparent
+                                          Color: =clrAccentStrong
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szTouchTarget
+                                          OnSelect: |-
+                                            =UpdateContext({
+                                              locProductType: "Motor",
+                                              locSessionId: "",
+                                              locTemplateId: Text(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "Motor").bvnv2_checklisttemplateid),
+                                              locError: "",
+                                              locOverAck: false
+                                            });
+                                            UpdateContext({
+                                              locStep: If(CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = "Motor")) > 0, 2, 3)
+                                            })
+                                          Size: =fntBody
+                                          Text: ="Chọn →"
+                                          Width: =Parent.Width - 2 * spc12
+                              - conQaQType3:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    DropShadow: =DropShadow.Semilight
+                                    Fill: =clrSurface
+                                    Height: =146
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =146
+                                    LayoutMinWidth: =240
+                                    PaddingBottom: =spc12
+                                    PaddingLeft: =spc12
+                                    PaddingRight: =spc12
+                                    PaddingTop: =spc12
+                                    RadiusBottomLeft: =radLg
+                                    RadiusBottomRight: =radLg
+                                    RadiusTopLeft: =radLg
+                                    RadiusTopRight: =radLg
+                                    Visible: |-
+                                      =(!IsBlank(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "GearMotor"))
+                                        && !IsBlank(LookUp(colSamplingRules,
+                                             Text(bvnv2_producttype) = "GearMotor"
+                                             && bvnv2_isenabled = 'Is Enabled (Sampling Rules)'.Enabled
+                                             && bvnv2_rate > 0)))
+                                      || CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = "GearMotor")) > 0
+                                  Children:
+                                    - lblQaQType3Code:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Mã loại GearMotor"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrNavy900
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Bold
+                                          Height: =36
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntH2
+                                          Text: ="GM"
+                                          Wrap: =false
+                                    - lblQaQType3Meta:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Thông tin biểu mẫu GearMotor"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          Height: =34
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: |-
+                                            ="LOẠI 03 · GearMotor" & Char(10)
+                                            & "Mở biểu mẫu GearMotor · Checklist "
+                                            & Coalesce(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "GearMotor").bvnv2_version, "—")
+                                    - btnQaQType3Pick:
+                                        Control: ModernButton
+                                        Properties:
+                                          AccessibleLabel: ="Chọn loại GearMotor"
+                                          Align: =Align.Left
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Appearance: =ButtonAppearance.Transparent
+                                          Color: =clrAccentStrong
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szTouchTarget
+                                          OnSelect: |-
+                                            =UpdateContext({
+                                              locProductType: "GearMotor",
+                                              locSessionId: "",
+                                              locTemplateId: Text(LookUp(colQaQTemplates, Text(bvnv2_producttype) = "GearMotor").bvnv2_checklisttemplateid),
+                                              locError: "",
+                                              locOverAck: false
+                                            });
+                                            UpdateContext({
+                                              locStep: If(CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = "GearMotor")) > 0, 2, 3)
+                                            })
+                                          Size: =fntBody
+                                          Text: ="Chọn →"
+                                          Width: =Parent.Width - 2 * spc12
+                  - conQaQStep2:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: |-
+                          =16 + spc4 + szInput + 40 + 3 * spc12
+                          + If(galQaQSessions.AllItemsCount = 0,
+                              72,
+                              galQaQSessions.AllItemsCount * 216 + (galQaQSessions.AllItemsCount + 1) * spc8)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        Visible: =locStep = 2
+                      Children:
+                        - conQaQStep2Search:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              FillPortions: =0
+                              Height: =16 + spc4 + szInput
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                            Children:
+                              - lblQaQSearchLabel:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Nhãn ô tìm đơn hàng"
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="Tìm đơn hàng"
+                                    Wrap: =false
+                              - txtQaQSessionSearch:
+                                  Control: ModernTextInput
+                                  Properties:
+                                    AccessibleLabel: ="Tìm đơn hàng theo Production Order hoặc Part No."
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Appearance: =Appearance.Outline
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szInput
+                                    Placeholder: ="Bắt đầu bằng Production Order hoặc Part No."
+                                    Size: =fntBody
+                                    Type: =TextInputType.Search
+                        - lblQaQStep2Section:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Danh sách công việc đang làm"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrTextTertiary
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =40
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntLabel
+                              Text: ="Công việc đang làm · Chọn tiếp tục hoặc bắt đầu một đơn hàng khác cùng loại"
+                        - galQaQSessions:
+                            Control: Gallery
+                            Variant: Vertical
+                            Properties:
+                              AccessibleLabel: ="Danh sách đơn hàng QA đang làm"
+                              FillPortions: =0
+                              Height: =Self.AllItemsCount * Self.TemplateHeight + (Self.AllItemsCount + 1) * spc8
+                              Items: |-
+                                =With(
+                                  { q: Upper(Trim(txtQaQSessionSearch.Text)) },
+                                  SortByColumns(
+                                    Filter(colQaQSessions,
+                                      Text(bvnv2_producttype) = locProductType,
+                                      IsBlank(q) || StartsWith(bvnv2_ponumbernorm, q) || StartsWith(bvnv2_partidnorm, q)),
+                                    "modifiedon",
+                                    SortOrder.Descending))
+                              ShowScrollbar: =false
+                              TabIndex: =0
+                              TemplatePadding: =spc8
+                              TemplateSize: =216
+                              Visible: =Self.AllItemsCount > 0
+                            Children:
+                              - conQaQSessionRow:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    BorderColor: =clrBorderSubtle
+                                    BorderThickness: =1
+                                    Fill: =clrSurface
+                                    Height: =Parent.TemplateHeight
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    PaddingBottom: =spc12
+                                    PaddingLeft: =spc12
+                                    PaddingRight: =spc12
+                                    PaddingTop: =spc12
+                                    RadiusBottomLeft: =radMd
+                                    RadiusBottomRight: =radMd
+                                    RadiusTopLeft: =radMd
+                                    RadiusTopRight: =radMd
+                                    Width: =Parent.TemplateWidth
+                                  Children:
+                                    - lblQaQSessionKicker:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Trạng thái đơn hàng " & ThisItem.bvnv2_ponumber
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextMuted
+                                          Font: =Font.'Segoe UI'
+                                          Height: =16
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntLabel
+                                          Text: |-
+                                            =Text(ThisItem.bvnv2_producttype) & " · "
+                                            & If(ThisItem.statuscode = 'Status Reason (Order Work Sessions)'.Active, "Đang làm", "Tạm dừng")
+                                          Wrap: =false
+                                    - lblQaQSessionPo:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Production Order " & ThisItem.bvnv2_ponumber
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrNavy900
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Bold
+                                          Height: =28
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntH3
+                                          Text: =ThisItem.bvnv2_ponumber
+                                          Wrap: =false
+                                    - lblQaQSessionMeta:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Part No. và checklist của " & ThisItem.bvnv2_ponumber
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          Height: =18
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: |-
+                                            =ThisItem.bvnv2_partid & " · " & ThisItem.bvnv2_partdescription
+                                            & " · Checklist " & Coalesce(ThisItem.bvnv2_templateversion, "—")
+                                          Wrap: =false
+                                    - lblQaQSessionProgress:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Tiến độ mẫu QA của " & ThisItem.bvnv2_ponumber
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextPrimary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBodyLarge
+                                          Text: |-
+                                            =CountRows(Distinct(
+                                                Filter('Inspections',
+                                                  bvnv2_OrderWorkSessionId.bvnv2_orderworksessionid = ThisItem.bvnv2_orderworksessionid,
+                                                  bvnv2_submittedat > Date(2000, 1, 1)),
+                                                bvnv2_unitserialnorm))
+                                            & "/" & ThisItem.bvnv2_qatarget & " mẫu QA"
+                                          Wrap: =false
+                                    - btnQaQSessionContinue:
+                                        Control: ModernButton
+                                        Properties:
+                                          AccessibleLabel: ="Nhập Serial tiếp theo cho " & ThisItem.bvnv2_ponumber
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          BasePaletteColor: =clrNavy800
+                                          Color: =clrTextInverse
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szTouchTarget
+                                          OnSelect: |-
+                                            =UpdateContext({
+                                              locStep: 3,
+                                              locSessionId: Text(ThisItem.bvnv2_orderworksessionid),
+                                              locTemplateId: Text(ThisItem.bvnv2_ChecklistTemplateId.bvnv2_checklisttemplateid),
+                                              locSeedPo: ThisItem.bvnv2_ponumber,
+                                              locSeedPart: ThisItem.bvnv2_partid,
+                                              locSeedQty: ThisItem.bvnv2_poquantity,
+                                              locSeedDesc: ThisItem.bvnv2_partdescription,
+                                              locSeedCustomer: Coalesce(ThisItem.bvnv2_customer, ""),
+                                              locSeedSerial: "",
+                                              locRefFound: false,
+                                              locOverAck: false,
+                                              locError: ""
+                                            })
+                                          Size: =fntBody
+                                          Text: ="Nhập Serial tiếp theo →"
+                                          Width: =Parent.Width - 2 * spc12
+                                    - btnQaQSessionDrafts:
+                                        Control: ModernButton
+                                        Properties:
+                                          AccessibleLabel: ="Mở bản nháp của " & ThisItem.bvnv2_ponumber
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Appearance: =ButtonAppearance.Subtle
+                                          Color: =clrAccentStrong
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szTouchTarget
+                                          OnSelect: |-
+                                            =Set(gblCtxInspectionId,
+                                              Text(First(Filter('Inspections',
+                                                bvnv2_OrderWorkSessionId.bvnv2_orderworksessionid = ThisItem.bvnv2_orderworksessionid,
+                                                statuscode = 'Status Reason (Inspections)'.Draft)).bvnv2_inspectionid));
+                                            Navigate(ScrQaInspection, ScreenTransition.None)
+                                          Size: =fntBody
+                                          Text: |-
+                                            =CountRows(Filter('Inspections',
+                                                bvnv2_OrderWorkSessionId.bvnv2_orderworksessionid = ThisItem.bvnv2_orderworksessionid,
+                                                statuscode = 'Status Reason (Inspections)'.Draft))
+                                              & " bản nháp đang làm · Tiếp tục →"
+                                          Visible: |-
+                                            =CountRows(Filter('Inspections',
+                                              bvnv2_OrderWorkSessionId.bvnv2_orderworksessionid = ThisItem.bvnv2_orderworksessionid,
+                                              statuscode = 'Status Reason (Inspections)'.Draft)) > 0
+                                          Width: =Parent.Width - 2 * spc12
+                        - lblQaQSessionsEmpty:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Không có đơn hàng đang làm"
+                              Align: =Align.Center
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrTextMuted
+                              Fill: =clrSurfaceAlt
+                              Font: =Font.'Segoe UI'
+                              Height: =72
+                              PaddingBottom: =0
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =0
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Không tìm thấy đơn hàng đang làm thuộc loại này."
+                              Visible: =galQaQSessions.AllItemsCount = 0
+                  - conQaQStep3:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: |-
+                          =26 + 56 + 88 + szTouchTarget + 4 * spc12
+                          + If(App.Width >= 1412, 2, If(App.Width >= 640, 3, 5)) * (16 + spc4 + szInput)
+                          + If(locRefFound && locSessionId = "", 30, 0)
+                          + If(App.Width >= 1412, 1, If(App.Width >= 640, 2, 4)) * spc12
+                          + If(locProductType <> "" && Trim(txtQaQPo.Text) <> "", 178 + spc12, 0)
+                          + If(locError <> "", 76 + spc12, 0)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        Visible: =locStep = 3
+                      Children:
+                        - lblQaQStep3Section:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Bước 01, thông tin đầu phiếu"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrTextTertiary
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =26
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntLabel
+                              Text: ="01 / Thông tin đầu phiếu · Out Going Checksheet"
+                        - conQaQTypeStrip:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =clrNavy50
+                              FillPortions: =0
+                              Height: =56
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc12
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                            Children:
+                              - lblQaQTypeStrip:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Loại sản phẩm và checklist áp dụng"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Color: =clrNavy900
+                                    FillPortions: =1
+                                    Font: =Font.'Segoe UI'
+                                    LayoutMinWidth: =0
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      ="LOẠI SẢN PHẨM · CHECKLIST ÁP DỤNG" & Char(10)
+                                      & locProductType & " · "
+                                      & Coalesce(LookUp(colQaQTemplates, Text(bvnv2_producttype) = locProductType).bvnv2_version, "—")
+                              - btnQaQChangeType:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Đổi loại sản phẩm"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Appearance: =ButtonAppearance.Secondary
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szTouchTarget
+                                    OnSelect: |-
+                                      =UpdateContext({ locStep: 1 })
+                                    Size: =fntBody
+                                    Text: ="Đổi loại"
+                                    Visible: =locDraftId = ""
+                                    Width: =108
+                        - conQaQFields:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              FillPortions: =0
+                              Height: |-
+                                =If(App.Width >= 1412, 2, If(App.Width >= 640, 3, 5)) * (16 + spc4 + szInput)
+                                + If(locRefFound && locSessionId = "", 30, 0)
+                                + If(App.Width >= 1412, 1, If(App.Width >= 640, 2, 4)) * spc12
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc12
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              LayoutWrap: =true
+                            Children:
+                              - conQaQFPo:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    Height: =16 + spc4 + szInput
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =16 + spc4 + szInput
+                                    LayoutMinWidth: =340
+                                  Children:
+                                    - lblQaQFPoLabel:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Nhãn Production Order"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =16
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntLabel
+                                          Text: ="Production Order *"
+                                          Wrap: =false
+                                    - conQaQFPoRow:
+                                        Control: GroupContainer
+                                        Variant: AutoLayout
+                                        Properties:
+                                          FillPortions: =0
+                                          Height: =szInput
+                                          LayoutAlignItems: =LayoutAlignItems.Center
+                                          LayoutDirection: =LayoutDirection.Horizontal
+                                          LayoutGap: =spc8
+                                          LayoutMinHeight: =0
+                                          LayoutMinWidth: =0
+                                        Children:
+                                          - txtQaQPo:
+                                              Control: ModernTextInput
+                                              Properties:
+                                                AccessibleLabel: ="Production Order"
+                                                AlignInContainer: =AlignInContainer.Center
+                                                Appearance: =Appearance.Outline
+                                                Color: =clrTextPrimary
+                                                Default: =locSeedPo
+                                                DisplayMode: =If(locSessionId <> "", DisplayMode.View, DisplayMode.Edit)
+                                                FillPortions: =1
+                                                Font: =Font.'Segoe UI'
+                                                Height: =szInput
+                                                LayoutMinWidth: =0
+                                                OnChange: |-
+                                                  =With(
+                                                    { q: Upper(Trim(txtQaQPo.Text)), pt: Upper(Trim(txtQaQPart.Text)) },
+                                                    With(
+                                                      { r: LookUp('Inspections',
+                                                             pt <> ""
+                                                             && bvnv2_ponumbernorm = q
+                                                             && bvnv2_partidnorm = pt
+                                                             && statuscode <> 'Status Reason (Inspections)'.Cancelled
+                                                             && statuscode <> 'Status Reason (Inspections)'.Voided) },
+                                                      UpdateContext({
+                                                        locRefFound: !IsBlank(r.bvnv2_inspectionid) && Text(r.bvnv2_producttype) = locProductType,
+                                                        locRefPartId: Coalesce(r.bvnv2_partid, ""),
+                                                        locRefDesc: Coalesce(r.bvnv2_partdescription, ""),
+                                                        locRefCustomer: Coalesce(r.bvnv2_customer, ""),
+                                                        locRefQty: Coalesce(r.bvnv2_poquantity, 0),
+                                                        locOverAck: false,
+                                                        locError: ""
+                                                      })));
+                                                  Select(btnQaQRefreshProgress)
+                                                Placeholder: ="Nhập Production Order"
+                                                Size: =fntBody
+                                          - btnQaQScanPo:
+                                              Control: ModernButton
+                                              Properties:
+                                                AccessibleLabel: ="Quét mã Production Order"
+                                                AlignInContainer: =AlignInContainer.Center
+                                                Appearance: =ButtonAppearance.Secondary
+                                                Color: =clrTextPrimary
+                                                DisplayMode: =If(locSessionId <> "", DisplayMode.Disabled, DisplayMode.Edit)
+                                                Font: =Font.'Segoe UI'
+                                                Height: =szInput
+                                                OnSelect: |-
+                                                  =UpdateContext({ locScanOpen: true, locScanTarget: "po" })
+                                                Size: =fntBody
+                                                Text: ="Quét mã"
+                                                Width: =92
+                              - conQaQFQty:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    Height: =16 + spc4 + szInput
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =16 + spc4 + szInput
+                                    LayoutMinWidth: =240
+                                  Children:
+                                    - lblQaQFQtyLabel:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Nhãn Quantity"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =16
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntLabel
+                                          Text: ="Quantity *"
+                                          Wrap: =false
+                                    - numQaQQty:
+                                        Control: ModernNumberInput
+                                        Properties:
+                                          AccessibleLabel: ="Số lượng của Production Order"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Appearance: =Appearance.Outline
+                                          Color: =clrTextPrimary
+                                          Default: =If(locRefFound, locRefQty, locSeedQty)
+                                          DisplayMode: =If(locSessionId <> "" || locRefFound, DisplayMode.View, DisplayMode.Edit)
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szInput
+                                          Min: =1
+                                          OnChange: =Select(btnQaQRefreshProgress)
+                                          Precision: =DecimalPrecision.'0'
+                                          Size: =fntBody
+                              - conQaQFPart:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    Height: =16 + spc4 + szInput + If(locRefFound && locSessionId = "", 30, 0)
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =16 + spc4 + szInput + If(locRefFound && locSessionId = "", 30, 0)
+                                    LayoutMinWidth: =340
+                                  Children:
+                                    - lblQaQFPartLabel:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Nhãn Part No."
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =16
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntLabel
+                                          Text: ="Part No. *"
+                                          Wrap: =false
+                                    - conQaQFPartRow:
+                                        Control: GroupContainer
+                                        Variant: AutoLayout
+                                        Properties:
+                                          FillPortions: =0
+                                          Height: =szInput
+                                          LayoutAlignItems: =LayoutAlignItems.Center
+                                          LayoutDirection: =LayoutDirection.Horizontal
+                                          LayoutGap: =spc8
+                                          LayoutMinHeight: =0
+                                          LayoutMinWidth: =0
+                                        Children:
+                                          - txtQaQPart:
+                                              Control: ModernTextInput
+                                              Properties:
+                                                AccessibleLabel: ="Part No. của sản phẩm"
+                                                AlignInContainer: =AlignInContainer.Center
+                                                Appearance: =Appearance.Outline
+                                                Color: =clrTextPrimary
+                                                Default: =locSeedPart
+                                                DisplayMode: =If(locSessionId <> "", DisplayMode.View, DisplayMode.Edit)
+                                                FillPortions: =1
+                                                Font: =Font.'Segoe UI'
+                                                Height: =szInput
+                                                LayoutMinWidth: =0
+                                                OnChange: |-
+                                                  =With(
+                                                    { q: Upper(Trim(txtQaQPo.Text)), pt: Upper(Trim(txtQaQPart.Text)) },
+                                                    With(
+                                                      { r: LookUp('Inspections',
+                                                             pt <> ""
+                                                             && bvnv2_ponumbernorm = q
+                                                             && bvnv2_partidnorm = pt
+                                                             && statuscode <> 'Status Reason (Inspections)'.Cancelled
+                                                             && statuscode <> 'Status Reason (Inspections)'.Voided) },
+                                                      UpdateContext({
+                                                        locRefFound: !IsBlank(r.bvnv2_inspectionid) && Text(r.bvnv2_producttype) = locProductType,
+                                                        locRefPartId: Coalesce(r.bvnv2_partid, ""),
+                                                        locRefDesc: Coalesce(r.bvnv2_partdescription, ""),
+                                                        locRefCustomer: Coalesce(r.bvnv2_customer, ""),
+                                                        locRefQty: Coalesce(r.bvnv2_poquantity, 0),
+                                                        locOverAck: false,
+                                                        locError: ""
+                                                      })));
+                                                  Select(btnQaQRefreshProgress)
+                                                Placeholder: |-
+                                                  ="VD: GB-120-PL-STD"
+                                                Size: =fntBody
+                                          - btnQaQScanPart:
+                                              Control: ModernButton
+                                              Properties:
+                                                AccessibleLabel: ="Quét mã Part No."
+                                                AlignInContainer: =AlignInContainer.Center
+                                                Appearance: =ButtonAppearance.Secondary
+                                                Color: =clrTextPrimary
+                                                DisplayMode: =If(locSessionId <> "", DisplayMode.Disabled, DisplayMode.Edit)
+                                                Font: =Font.'Segoe UI'
+                                                Height: =szInput
+                                                OnSelect: |-
+                                                  =UpdateContext({ locScanOpen: true, locScanTarget: "part" })
+                                                Size: =fntBody
+                                                Text: ="Quét mã"
+                                                Width: =92
+                                    - lblQaQPartHint:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Cảnh báo Part No. của Production Order"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          AutoHeight: =true
+                                          Color: =clrWarningText
+                                          Font: =Font.'Segoe UI'
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntCaption
+                                          Text: |-
+                                            ="Dòng đơn hàng " & Upper(Trim(txtQaQPo.Text)) & " · " & locRefPartId & " đã được ghi nhận — Quantity khóa theo dòng đơn hàng (Production Order + Part No.)."
+                                            & ". Mỗi Production Order chỉ có một Part No."
+                                          Visible: =locRefFound && locSessionId = ""
+                              - conQaQFDesc:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    Height: =16 + spc4 + szInput
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =16 + spc4 + szInput
+                                    LayoutMinWidth: =240
+                                  Children:
+                                    - lblQaQFDescLabel:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Nhãn Part description"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =16
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntLabel
+                                          Text: ="Part description *"
+                                          Wrap: =false
+                                    - txtQaQDesc:
+                                        Control: ModernTextInput
+                                        Properties:
+                                          AccessibleLabel: ="Mô tả sản phẩm"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Appearance: =Appearance.Outline
+                                          Color: =clrTextPrimary
+                                          Default: =If(locRefFound, locRefDesc, locSeedDesc)
+                                          DisplayMode: =If(locSessionId <> "" || locRefFound, DisplayMode.View, DisplayMode.Edit)
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szInput
+                                          Placeholder: ="Mô tả sản phẩm"
+                                          Size: =fntBody
+                              - conQaQFCustomer:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    Height: =16 + spc4 + szInput
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =16 + spc4 + szInput
+                                    LayoutMinWidth: =240
+                                  Children:
+                                    - lblQaQFCustomerLabel:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Nhãn Customer"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextTertiary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =16
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntLabel
+                                          Text: ="Customer"
+                                          Wrap: =false
+                                    - txtQaQCustomer:
+                                        Control: ModernTextInput
+                                        Properties:
+                                          AccessibleLabel: ="Tên khách hàng"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Appearance: =Appearance.Outline
+                                          Color: =clrTextPrimary
+                                          Default: =If(locRefFound, locRefCustomer, locSeedCustomer)
+                                          DisplayMode: =If(locSessionId <> "" || locRefFound, DisplayMode.View, DisplayMode.Edit)
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szInput
+                                          Placeholder: ="Tên khách hàng"
+                                          Size: =fntBody
+                        - conQaQSampling:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.Semilight
+                              Fill: =clrSurface
+                              FillPortions: =0
+                              Height: =178
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc16
+                              PaddingRight: =spc16
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radLg
+                              RadiusBottomRight: =radLg
+                              RadiusTopLeft: =radLg
+                              RadiusTopRight: =radLg
+                              Visible: =locProductType <> "" && Trim(txtQaQPo.Text) <> ""
+                            Children:
+                              - lblQaQSamplingTitle:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chỉ tiêu QA của Production Order"
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="CHỈ TIÊU QA CỦA PRODUCTION ORDER"
+                                    Wrap: =false
+                              - lblQaQSamplingValue:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Đã hoàn tất " & Pad2(locProgCompleted) & " trên chỉ tiêu " & Pad2(locQaTarget)
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Color: =clrNavy900
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =48
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH1
+                                    Text: =Pad2(locProgCompleted) & "/" & Pad2(locQaTarget)
+                                    Wrap: =false
+                              - lblQaQSamplingSub:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Số bản nháp đang giữ chỗ"
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =18
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =If(locProgDrafts > 0, locProgDrafts & " bản nháp đang giữ chỗ", "Không có bản nháp giữ chỗ")
+                                    Wrap: =false
+                              - lblQaQSamplingRows:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chi tiết chỉ tiêu lấy mẫu QA"
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Color: =clrTextSecondary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =54
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      ="Quantity: " & numQaQQty.Value & Char(10)
+                                      & "Tỷ lệ lấy mẫu: " & locQaRate & "%" & Char(10)
+                                      & If(locProgReserved > locQaTarget, "Vượt mục tiêu: ", "Còn thiếu tối thiểu: ")
+                                      & Abs(locQaTarget - locProgReserved)
+                              - btnQaQRefreshProgress:
+                                  Control: ModernButton
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Start
+                                    Height: =1
+                                    OnSelect: |-
+                                      =With(
+                                        { q: Upper(Trim(txtQaQPo.Text)),
+                                          rate: Coalesce(
+                                            If(locSessionId <> "",
+                                              LookUp('Order Work Sessions', bvnv2_orderworksessionid = GUID(locSessionId)).bvnv2_qasamplingrate,
+                                              Blank()),
+                                            LookUp(colSamplingRules, Text(bvnv2_producttype) = locProductType).bvnv2_rate,
+                                            0) },
+                                        With(
+                                          { rows: Filter('Inspections',
+                                                    bvnv2_ponumbernorm = q,
+                                                    bvnv2_partidnorm = Upper(Trim(txtQaQPart.Text)),
+                                                    bvnv2_inspectiontype = 'Inspection Type (Inspections)'.QA,
+                                                    bvnv2_reinspectionround = 1,
+                                                    statuscode <> 'Status Reason (Inspections)'.Cancelled,
+                                                    statuscode <> 'Status Reason (Inspections)'.Voided) },
+                                          UpdateContext({
+                                            locQaRate: rate,
+                                            locProgReserved: CountRows(Distinct(rows, bvnv2_unitserialnorm)),
+                                            locProgCompleted: CountRows(Distinct(Filter(rows, bvnv2_submittedat > Date(2000, 1, 1)), bvnv2_unitserialnorm)),
+                                            locProgDrafts: CountRows(Filter(rows, statuscode = 'Status Reason (Inspections)'.Draft)),
+                                            locQaTarget: If(locSessionId <> "",
+                                              Coalesce(LookUp('Order Work Sessions', bvnv2_orderworksessionid = GUID(locSessionId)).bvnv2_qatarget,
+                                                RoundUp(Max(0, numQaQQty.Value) * rate / 100, 0)),
+                                              RoundUp(Max(0, numQaQQty.Value) * rate / 100, 0))
+                                          })))
+                                    Text: =""
+                                    Visible: =false
+                                    Width: =1
+                        - conQaQSerial:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              FillPortions: =0
+                              Height: =26 + spc8 + szInput + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc8
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                            Children:
+                              - lblQaQSerialSection:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Bước 02, sản phẩm được kiểm tra"
+                                    AlignInContainer: =AlignInContainer.Stretch
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =26
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="02 / Sản phẩm được kiểm tra · Mã định danh của sản phẩm vật lý"
+                              - conQaQSerialRow:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    FillPortions: =0
+                                    Height: =szInput
+                                    LayoutAlignItems: =LayoutAlignItems.Center
+                                    LayoutDirection: =LayoutDirection.Horizontal
+                                    LayoutGap: =spc8
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                  Children:
+                                    - txtQaQSerial:
+                                        Control: ModernTextInput
+                                        Properties:
+                                          AccessibleLabel: ="Serial của sản phẩm được kiểm tra"
+                                          AlignInContainer: =AlignInContainer.Center
+                                          Appearance: =Appearance.Outline
+                                          Color: =clrTextPrimary
+                                          Default: =locSeedSerial
+                                          FillPortions: =1
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szInput
+                                          LayoutMinWidth: =0
+                                          OnChange: |-
+                                            =UpdateContext({ locOverAck: false, locError: "" })
+                                          Placeholder: ="Nhập serial sản phẩm"
+                                          Size: =fntBody
+                                    - btnQaQScanSerial:
+                                        Control: ModernButton
+                                        Properties:
+                                          AccessibleLabel: ="Quét mã Serial sản phẩm"
+                                          AlignInContainer: =AlignInContainer.Center
+                                          Appearance: =ButtonAppearance.Secondary
+                                          Color: =clrTextPrimary
+                                          Font: =Font.'Segoe UI'
+                                          Height: =szInput
+                                          OnSelect: |-
+                                            =UpdateContext({ locScanOpen: true, locScanTarget: "serial" })
+                                          Size: =fntBody
+                                          Text: ="Quét mã"
+                                          Width: =92
+                        - lblQaQError:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Thông báo lỗi của biểu mẫu"
+                              AlignInContainer: =AlignInContainer.Stretch
+                              Color: =clrDangerText
+                              Fill: =clrDangerBg
+                              Font: =Font.'Segoe UI'
+                              Height: =76
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: =locError
+                              Visible: =locError <> ""
+                        - conQaQActions:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              FillPortions: =0
+                              Height: =szTouchTarget
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc8
+                              LayoutJustifyContent: =LayoutJustifyContent.End
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                            Children:
+                              - btnQaQCancelBottom:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Hủy bước hiện tại"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Appearance: =ButtonAppearance.Secondary
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szTouchTarget
+                                    OnSelect: |-
+                                      =If(locStep = 1 || locDraftId <> "",
+                                        Navigate(ScrDashboard, ScreenTransition.None),
+                                        locStep = 3 && CountRows(Filter(colQaQSessions, Text(bvnv2_producttype) = locProductType)) > 0,
+                                        UpdateContext({ locStep: 2 }),
+                                        UpdateContext({ locStep: 1 }))
+                                    Size: =fntBody
+                                    Text: ="Hủy"
+                              - btnQaQContinue:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Tiếp tục kiểm tra QA"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    BasePaletteColor: =clrNavy800
+                                    Color: =clrTextInverse
+                                    DisplayMode: |-
+                                      =If(locSaving
+                                         || locProductType = ""
+                                         || IsBlank(Trim(txtQaQSerial.Text))
+                                         || IsBlank(Trim(txtQaQPo.Text))
+                                         || IsBlank(Trim(txtQaQPart.Text))
+                                         || IsBlank(Trim(txtQaQDesc.Text)),
+                                        DisplayMode.Disabled,
+                                        DisplayMode.Edit)
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szTouchTarget
+                                    LayoutMinWidth: =220
+                                    OnSelect: |-
+                                      =UpdateContext({ locSaving: true, locError: "" });
+                                      // Hoan gia tri ra bien ngu canh truoc khi LookUp: vi tu so voi bien thi delegate,
+                                      // so voi bien cua With hoac chuoi ghep thi khong -> chot chong trung phieu se thung.
+                                      UpdateContext({
+                                        locPo: Upper(Trim(txtQaQPo.Text)),
+                                        locSn: Upper(Trim(txtQaQSerial.Text))
+                                      });
+                                      UpdateContext({ locUniqueKey: locPo & "|" & locSn & "|QA|R1" });
+                                      With(
+                                        { po: locPo, sn: locSn },
+                                        With(
+                                          {
+                                            dup: LookUp('Inspections',
+                                                   bvnv2_ponumbernorm = locPo && bvnv2_unitserialnorm = locSn
+                                                   && statuscode <> 'Status Reason (Inspections)'.Cancelled
+                                                   && statuscode <> 'Status Reason (Inspections)'.Voided),
+                                            mine: LookUp('Inspections',
+                                                    bvnv2_inspectionuniquekey = locUniqueKey
+                                                    && statuscode <> 'Status Reason (Inspections)'.Cancelled
+                                                    && statuscode <> 'Status Reason (Inspections)'.Voided)
+                                          },
+                                          If(
+                                            locSessionId = "" && IsBlank(LookUp(colSamplingRules,
+                                              Text(bvnv2_producttype) = locProductType
+                                              && bvnv2_isenabled = 'Is Enabled (Sampling Rules)'.Enabled
+                                              && bvnv2_rate > 0)),
+                                            UpdateContext({ locError: "Loại " & locProductType & " hiện chưa được bật lấy mẫu QA." }),
+
+                                            !IsBlank(dup.bvnv2_inspectionid) && Text(dup.bvnv2_producttype) <> locProductType,
+                                            UpdateContext({ locError: "Dòng đơn hàng " & po & " · " & Trim(txtQaQPart.Text) & " đã được ghi nhận cho loại " & Text(dup.bvnv2_producttype) & "." }),
+
+                                            !IsBlank(dup.bvnv2_inspectionid) && Upper(Trim(dup.bvnv2_partid)) <> Upper(Trim(txtQaQPart.Text)),
+                                            UpdateContext({ locError: "Phiếu Operator đối ứng đã giữ Part No. " & dup.bvnv2_partid & "." }),
+
+                                            locRefFound && locRefQty <> numQaQQty.Value && locSessionId = "",
+                                            UpdateContext({ locError: "Quantity của dòng đơn hàng " & po & " · " & Trim(txtQaQPart.Text) & " đã được ghi nhận là " & locRefQty & "." }),
+
+                                            locDraftId = "" && !IsBlank(mine.bvnv2_inspectionid)
+                                              && mine.statuscode = 'Status Reason (Inspections)'.Draft
+                                              && Text(mine.bvnv2_InspectorId.bvnv2_userprofileid) = gblUserId,
+                                            Set(gblCtxInspectionId, Text(mine.bvnv2_inspectionid));
+                                            Navigate(ScrQaInspection, ScreenTransition.None),
+
+                                            locDraftId = "" && !IsBlank(mine.bvnv2_inspectionid)
+                                              && mine.statuscode = 'Status Reason (Inspections)'.Draft,
+                                            UpdateContext({ locError: "Serial này đã có phiếu QA R1 trong Production Order. Hãy mở lại phiếu đang có hoặc dùng serial khác." }),
+
+                                            locDraftId = "" && !IsBlank(mine.bvnv2_inspectionid),
+                                            UpdateContext({ locError: "Serial này đã có phiếu QA R1 trong Production Order. Hãy mở lại phiếu đang có hoặc dùng serial khác." }),
+
+                                            locDraftId = "" && locProgReserved >= locQaTarget && !locOverAck,
+                                            UpdateContext({ locOverOpen: true }),
+
+                                            locDraftId <> "",
+                                            Patch('Inspections',
+                                              LookUp('Inspections', bvnv2_inspectionid = GUID(locDraftId)),
+                                              { bvnv2_unitserial: Trim(txtQaQSerial.Text), bvnv2_unitserialnorm: sn });
+                                            Notify("Đã cập nhật phiếu kiểm tra QA.", NotificationType.Success);
+                                            Set(gblCtxInspectionId, locDraftId);
+                                            Navigate(ScrQaInspection, ScreenTransition.None),
+
+                                            Set(gblQaQCreated,
+                                              Patch('Inspections', Defaults('Inspections'),
+                                                {
+                                                  bvnv2_inspectionno: "QA-" & Text(Now(), "yymmddhhmmss"),
+                                                  bvnv2_inspectiontype: 'Inspection Type (Inspections)'.QA,
+                                                  bvnv2_ponumber: Trim(txtQaQPo.Text),
+                                                  bvnv2_ponumbernorm: po,
+                                                  bvnv2_unitserial: Trim(txtQaQSerial.Text),
+                                                  bvnv2_unitserialnorm: sn,
+                                                  bvnv2_partid: Trim(txtQaQPart.Text),
+                                                  bvnv2_partidnorm: Upper(Trim(txtQaQPart.Text)),
+                                                  bvnv2_partdescription: Trim(txtQaQDesc.Text),
+                                                  bvnv2_partdescriptionnorm: Upper(Trim(txtQaQDesc.Text)),
+                                                  bvnv2_customer: Trim(txtQaQCustomer.Text),
+                                                  bvnv2_poquantity: If(locRefFound, locRefQty, numQaQQty.Value),
+                                                  bvnv2_producttype: Switch(locProductType,
+                                                    "GearBox", 'BVN Product Type'.GearBox,
+                                                    "Motor", 'BVN Product Type'.Motor,
+                                                    'BVN Product Type'.GearMotor),
+                                                  bvnv2_reinspectionround: 1,
+                                                  bvnv2_inspectionuniquekey: po & "|" & sn & "|QA|R1",
+                                                  bvnv2_issampled: 'Is Sampled (Inspections)'.Yes,
+                                                  bvnv2_line: Coalesce(gblCurrentUser.bvnv2_linecode, "L01"),
+                                                  bvnv2_shift: Coalesce(gblCurrentUser.bvnv2_shiftcode, "S1"),
+                                                  bvnv2_InspectorId: gblCurrentUser,
+                                                  bvnv2_LineId: LookUp('BVN Lines', bvnv2_linecode = Coalesce(gblCurrentUser.bvnv2_linecode, "L01")),
+                                                  bvnv2_ShiftId: LookUp('BVN Shifts', bvnv2_shiftcode = Coalesce(gblCurrentUser.bvnv2_shiftcode, "S1")),
+                                                  // GUID("") NEM LOI va giet ca lenh Patch -> phai chan truoc
+                                                  bvnv2_TemplateId: If(locTemplateId <> "",
+                                                    LookUp('Checklist Templates',
+                                                      bvnv2_checklisttemplateid = GUID(locTemplateId))),
+                                                  bvnv2_OrderWorkSessionId: If(locSessionId <> "",
+                                                    LookUp('Order Work Sessions',
+                                                      bvnv2_orderworksessionid = GUID(locSessionId))),
+                                                  statuscode: 'Status Reason (Inspections)'.Draft
+                                                }));
+                                            Notify("Đã tạo phiếu kiểm tra QA.", NotificationType.Success);
+                                            Set(gblCtxInspectionId, Text(gblQaQCreated.bvnv2_inspectionid));
+                                            Navigate(ScrQaInspection, ScreenTransition.None)
+                                          )));
+                                      UpdateContext({ locSaving: false })
+                                    Size: =fntBody
+                                    Text: ="Tiếp tục kiểm tra →"
+      - conQaQDrawerOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =Color.Transparent
+            Height: =Parent.Height - If(App.Width < 640, szTopbarCompact, szTopbar)
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutDirection: =LayoutDirection.Horizontal
+            Visible: =locDrawerOpen
+            Width: =If(App.Width >= 900, szSidebar, Parent.Width)
+            Y: =If(App.Width < 640, szTopbarCompact, szTopbar)
+          Children:
+            - conQaQDrawerPanel:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrNavy900
+                  FillPortions: =0
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc8
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc16
+                  PaddingLeft: =spc12
+                  PaddingRight: =spc12
+                  PaddingTop: =spc16
+                  Width: =If(App.Width >= 900, szSidebar, Min(Parent.Width - 56, If(App.Width < 640, 260, 280)))
+                Children:
+                  - conQaQDrawerUser:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =56
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        Visible: =App.Width < 900
+                      Children:
+                        - avtQaQDrawerUser:
+                            Control: Avatar
+                            Properties:
+                              AccessibleLabel: =gblCurrentUser.bvnv2_fullname
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: ='Avatar.Appearance'.Colorful
+                              Height: =40
+                              Name: =gblCurrentUser.bvnv2_fullname
+                              Shape: ='Avatar.Shape'.Circular
+                              Width: =40
+                        - lblQaQDrawerUser:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Người dùng đang đăng nhập"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextInverse
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              Height: =40
+                              LayoutMinWidth: =0
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBody
+                              Text: =gblCurrentUser.bvnv2_fullname & Char(10) & RoleLabel(gblRole)
+                  - conQaQNavDashboardRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "dashboard")
+                      Children:
+                        - icoQaQNavDashboard:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Home
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                If(gblRole = "QualityManager",
+                                  Navigate(ScrQmDashboard, ScreenTransition.None),
+                                  Navigate(ScrDashboard, ScreenTransition.None))
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavDashboard:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                If(gblRole = "QualityManager",
+                                  Navigate(ScrQmDashboard, ScreenTransition.None),
+                                  Navigate(ScrDashboard, ScreenTransition.None))
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Tổng quan"
+                  - conQaQNavNewRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "new")
+                      Children:
+                        - icoQaQNavNew:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Add
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNew, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavNew:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNew, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Kiểm tra"
+                  - conQaQNavQaQueueRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy700
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "qa-queue")
+                      Children:
+                        - icoQaQNavQaQueue:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrNavy800
+                              Fill: =clrSelected
+                              Height: =22
+                              Icon: =Icon.Waypoint
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrQaQueue, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavQaQueue:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrTextInverse
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrQaQueue, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Kiểm tra QA"
+                  - conQaQNavApprovalRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "approval")
+                      Children:
+                        - icoQaQNavApproval:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Check
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrApproval, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavApproval:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrApproval, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Xác nhận phiếu"
+                  - conQaQNavNotificationsRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "notifications")
+                      Children:
+                        - icoQaQNavNotifications:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Bell
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNotifications, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavNotifications:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNotifications, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Thông báo"
+                  - conQaQNavHistoryRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "history")
+                      Children:
+                        - icoQaQNavHistory:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.History
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrHistory, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavHistory:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrHistory, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Lịch sử"
+                  - conQaQNavReportsRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "reports")
+                      Children:
+                        - icoQaQNavReports:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.TrendingUpwards
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrReports, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavReports:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrReports, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Báo cáo"
+                  - conQaQNavTemplatesRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "templates")
+                      Children:
+                        - icoQaQNavTemplates:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Items
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrTemplates, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavTemplates:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrTemplates, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Mẫu checklist"
+                  - conQaQNavAdminRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "admin")
+                      Children:
+                        - icoQaQNavAdmin:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Settings
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrAdmin, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQNavAdmin:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrAdmin, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Quản trị"
+                  - conQaQDrawerSpacer:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =Color.Transparent
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                  - conQaQDrawerLogoutRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                      Children:
+                        - icoQaQDrawerLogout:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Leave
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Set(gblSignedIn, false);
+                                Set(gblRole, "");
+                                Set(gblUserId, "");
+                                Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
+                                Set(gblLineName, "");
+                                Set(gblShiftName, "");
+                                Set(gblUnreadCount, 0);
+                                Navigate(ScrLogin, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQaQDrawerLogout:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Set(gblSignedIn, false);
+                                Set(gblRole, "");
+                                Set(gblUserId, "");
+                                Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
+                                Set(gblLineName, "");
+                                Set(gblShiftName, "");
+                                Set(gblUnreadCount, 0);
+                                Navigate(ScrLogin, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Đăng xuất"
+            - recQaQDrawerShade:
+                Control: Rectangle
+                Properties:
+                  AccessibleLabel: ="Đóng menu"
+                  AlignInContainer: =AlignInContainer.Stretch
+                  Fill: =clrOverlay
+                  FillPortions: =1
+                  LayoutMinWidth: =0
+                  OnSelect: |-
+                    =UpdateContext({ locDrawerOpen: false })
+                  Visible: =App.Width < 900
+      - conQaQProfileOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrOverlay
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Center
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutJustifyContent: =LayoutJustifyContent.Center
+            PaddingLeft: =spc16
+            PaddingRight: =spc16
+            Visible: =locProfileOpen
+            Width: =Parent.Width
+          Children:
+            - conQaQProfileDialog:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  AlignInContainer: =AlignInContainer.Center
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrSurface
+                  FillPortions: =0
+                  Height: =Min(Parent.Height - 2 * spc24, 600)
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc12
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  PaddingBottom: =spc20
+                  PaddingLeft: =spc20
+                  PaddingRight: =spc20
+                  PaddingTop: =spc20
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 2 * spc16, 520)
+                Children:
+                  - lblQaQProfileTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Thông tin cá nhân"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Bold
+                        Height: =26
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntH3
+                        Text: ="Thông tin cá nhân"
+                        Wrap: =false
+                  - conQaQProfileIdentity:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =52
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - avtQaQProfile:
+                            Control: Avatar
+                            Properties:
+                              AccessibleLabel: =gblCurrentUser.bvnv2_fullname
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: ='Avatar.Appearance'.Colorful
+                              Height: =48
+                              Name: =gblCurrentUser.bvnv2_fullname
+                              Shape: ='Avatar.Shape'.Circular
+                              Width: =48
+                        - lblQaQProfileName:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Tên và mã nhân viên"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextPrimary
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =48
+                              LayoutMinWidth: =0
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBodyLarge
+                              Text: |-
+                                =gblCurrentUser.bvnv2_fullname & Char(10)
+                                & gblCurrentUser.bvnv2_employeecode & " · " & RoleLabel(gblRole)
+                  - lblQaQProfileInfo:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Thông tin hồ sơ người dùng"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        AutoHeight: =true
+                        Color: =clrTextSecondary
+                        Font: =Font.'Segoe UI'
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBody
+                        Text: |-
+                          ="Email thông báo: " & Coalesce(gblCurrentUser.bvnv2_email, "—") & Char(10)
+                          & "Line: " & gblLineName & Char(10)
+                          & "Shift: " & gblShiftName & Char(10)
+                          & "Supervisor phụ trách: " & Coalesce(gblCurrentUser.bvnv2_SupervisorId.bvnv2_fullname, "—") & Char(10)
+                          & "Trạng thái: " & If(gblCurrentUser.statecode = 'Status (User Profiles)'.Active, "Hoạt động", "Đã khóa")
+                  - lblQaQProfilePwdTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Đổi mật khẩu nội bộ"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =22
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBodyLarge
+                        Text: ="Đổi mật khẩu nội bộ"
+                        Wrap: =false
+                  - txtQaQProfilePwdCur:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Mật khẩu hiện tại"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        Placeholder: ="Mật khẩu hiện tại *"
+                        Size: =fntBody
+                        Type: =TextInputType.Password
+                  - txtQaQProfilePwdNew:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Mật khẩu mới"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        Placeholder: ="Mật khẩu mới * (tối thiểu 6 ký tự)"
+                        Size: =fntBody
+                        Type: =TextInputType.Password
+                  - txtQaQProfilePwdConfirm:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Xác nhận mật khẩu mới"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        Placeholder: ="Xác nhận mật khẩu mới *"
+                        Size: =fntBody
+                        Type: =TextInputType.Password
+                  - lblQaQProfileMsg:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Thông báo đổi mật khẩu"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        AutoHeight: =true
+                        Color: =If(StartsWith(locProfileMsg, "Đã"), clrSuccessText, clrDangerText)
+                        Font: =Font.'Segoe UI'
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBody
+                        Text: =locProfileMsg
+                        Visible: =locProfileMsg <> ""
+                  - conQaQProfileActions:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =szTouchTarget
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutJustifyContent: =LayoutJustifyContent.End
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - btnQaQProfileClose:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Đóng thông tin cá nhân"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Secondary
+                              Color: =clrTextPrimary
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              OnSelect: |-
+                                =UpdateContext({ locProfileOpen: false, locProfileMsg: "" })
+                              Size: =fntBody
+                              Text: ="Đóng"
+                        - btnQaQProfileUpdate:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Cập nhật mật khẩu"
+                              AlignInContainer: =AlignInContainer.Center
+                              BasePaletteColor: =clrNavy800
+                              Color: =clrTextInverse
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =168
+                              OnSelect: |-
+                                =If(
+                                  txtQaQProfilePwdNew.Text <> txtQaQProfilePwdConfirm.Text,
+                                  UpdateContext({ locProfileMsg: "Xác nhận mật khẩu mới không khớp." }),
+                                  IsBlank(gblCurrentUser.bvnv2_userprofileid),
+                                  UpdateContext({ locProfileMsg: "Phiên đăng nhập không hợp lệ." }),
+                                  txtQaQProfilePwdCur.Text <> gblCurrentUser.bvnv2_password,
+                                  UpdateContext({ locProfileMsg: "Mật khẩu hiện tại không đúng." }),
+                                  Len(txtQaQProfilePwdNew.Text) < 6,
+                                  UpdateContext({ locProfileMsg: "Mật khẩu mới phải có ít nhất 6 ký tự." }),
+                                  Patch('User Profiles', gblCurrentUser, { bvnv2_password: txtQaQProfilePwdNew.Text });
+                                  Set(gblCurrentUser, LookUp('User Profiles', bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid));
+                                  UpdateContext({ locProfileMsg: "Đã đổi mật khẩu. Lần đăng nhập sau hãy dùng mật khẩu mới." })
+                                )
+                              Size: =fntBody
+                              Text: ="Cập nhật mật khẩu"
+      - conQaQNotifOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrOverlay
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.End
+            LayoutDirection: =LayoutDirection.Vertical
+            PaddingLeft: =spc16
+            PaddingRight: =spc16
+            PaddingTop: =szTopbar + spc8
+            Visible: =locNotifOpen
+            Width: =Parent.Width
+          Children:
+            - conQaQNotifPanel:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  AlignInContainer: =AlignInContainer.End
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrSurface
+                  FillPortions: =0
+                  Height: =Min(Parent.Height - szTopbar - spc32, 440)
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc8
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc12
+                  PaddingLeft: =spc12
+                  PaddingRight: =spc12
+                  PaddingTop: =spc12
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 2 * spc16, 380)
+                Children:
+                  - conQaQNotifHead:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =szTouchTarget
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - lblQaQNotifTitle:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Danh sách thông báo"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextPrimary
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Bold
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =0
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntH3
+                              Text: ="Thông báo"
+                              Wrap: =false
+                        - btnQaQNotifMarkAll:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Đánh dấu tất cả đã đọc"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Subtle
+                              Color: =clrAccentStrong
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =180
+                              OnSelect: |-
+                                =UpdateIf(
+                                  Filter('BVN App Notifications',
+                                    bvnv2_RecipientId.bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid,
+                                    statuscode = 'Status Reason (BVN App Notifications)'.Unread),
+                                  true,
+                                  { bvnv2_readat: Now(), statuscode: 'Status Reason (BVN App Notifications)'.Read });
+                                Set(gblUnreadCount, 0)
+                              Size: =fntLabel
+                              Text: ="Đánh dấu tất cả đã đọc"
+                              Visible: =gblUnreadCount > 0
+                  - galQaQNotifList:
+                      Control: Gallery
+                      Variant: Vertical
+                      Properties:
+                        AccessibleLabel: ="Danh sách thông báo gần đây"
+                        Items: |-
+                          =FirstN(
+                            SortByColumns(
+                              Filter('BVN App Notifications',
+                                bvnv2_RecipientId.bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid),
+                              "createdon",
+                              SortOrder.Descending),
+                            10)
+                        TabIndex: =0
+                        TemplatePadding: =4
+                        TemplateSize: =84
+                        Visible: =Self.AllItemsCount > 0
+                      Children:
+                        - conQaQNotifRow:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =If(ThisItem.statuscode = 'Status Reason (BVN App Notifications)'.Unread, clrNavy50, clrSurface)
+                              Height: =Parent.TemplateHeight
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc8
+                              PaddingBottom: =spc8
+                              PaddingLeft: =spc8
+                              PaddingRight: =spc8
+                              PaddingTop: =spc8
+                              Width: =Parent.TemplateWidth
+                            Children:
+                              - conQaQNotifRowText:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                  Children:
+                                    - lblQaQNotifRowTitle:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Tiêu đề thông báo " & ThisItem.bvnv2_title
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextPrimary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =18
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: =ThisItem.bvnv2_title
+                                          Wrap: =false
+                                    - lblQaQNotifRowBody:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Nội dung thông báo"
+                                          AlignInContainer: =AlignInContainer.Stretch
+                                          Color: =clrTextMuted
+                                          Font: =Font.'Segoe UI'
+                                          Height: =40
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntCaption
+                                          Text: |-
+                                            =ThisItem.bvnv2_message & Char(10)
+                                            & If(IsBlank(ThisItem.bvnv2_resolvedat),
+                                                Vn(ThisItem.createdon),
+                                                "Đã xử lý · " & Vn(ThisItem.bvnv2_resolvedat))
+                              - btnQaQNotifRowOpen:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Mở thông báo"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Appearance: =ButtonAppearance.Subtle
+                                    Color: =clrAccentStrong
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szTouchTarget
+                                    OnSelect: |-
+                                      =Patch('BVN App Notifications', ThisItem,
+                                        { bvnv2_readat: Coalesce(ThisItem.bvnv2_readat, Now()),
+                                          statuscode: If(IsBlank(ThisItem.bvnv2_resolvedat),
+                                            'Status Reason (BVN App Notifications)'.Read,
+                                            'Status Reason (BVN App Notifications)'.Resolved) });
+                                      Set(gblUnreadCount, Max(0, gblUnreadCount - 1));
+                                      UpdateContext({ locNotifOpen: false });
+                                      Set(gblCtxRecordId, Coalesce(ThisItem.bvnv2_sourceid, ""));
+                                      If(
+                                        ThisItem.bvnv2_target = 'Target (BVN App Notifications)'.approval && CanOpenRoute(gblRole, "approval"),
+                                        Set(gblCtxInspectionId, Text(ThisItem.bvnv2_InspectionId.bvnv2_inspectionid));
+                                        Navigate(ScrApproval, ScreenTransition.None),
+                                        ThisItem.bvnv2_target = 'Target (BVN App Notifications)'.ng && CanOpenRoute(gblRole, "ng"),
+                                        Set(gblCtxNgId, Text(ThisItem.bvnv2_NgCaseId.bvnv2_ngcaseid));
+                                        Navigate(ScrNg, ScreenTransition.None),
+                                        ThisItem.bvnv2_target = 'Target (BVN App Notifications)'.history && CanOpenRoute(gblRole, "history"),
+                                        Set(gblCtxInspectionId, Text(ThisItem.bvnv2_InspectionId.bvnv2_inspectionid));
+                                        Navigate(ScrHistory, ScreenTransition.None),
+                                        Navigate(ScrDashboard, ScreenTransition.None))
+                                    Size: =fntBody
+                                    Text: ="→"
+                                    Width: =44
+                  - lblQaQNotifEmpty:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Không có thông báo mới"
+                        Align: =Align.Center
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextMuted
+                        FillPortions: =1
+                        Font: =Font.'Segoe UI'
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBody
+                        Text: ="Không có thông báo mới."
+                        Visible: =galQaQNotifList.AllItemsCount = 0
+                  - btnQaQNotifSeeAll:
+                      Control: ModernButton
+                      Properties:
+                        AccessibleLabel: ="Xem tất cả thông báo"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Appearance: =ButtonAppearance.Subtle
+                        Color: =clrAccentStrong
+                        Font: =Font.'Segoe UI'
+                        Height: =szTouchTarget
+                        OnSelect: |-
+                          =UpdateContext({ locNotifOpen: false });
+                          Navigate(ScrNotifications, ScreenTransition.None)
+                        Size: =fntBody
+                        Text: ="Xem tất cả thông báo →"
+                        Visible: =gblRole = "SupervisorOperator" || gblRole = "SupervisorQA"
+                        Width: =Parent.Width - 2 * spc12
+      - conQaQScanOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrOverlay
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Center
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutJustifyContent: =LayoutJustifyContent.Center
+            PaddingLeft: =spc16
+            PaddingRight: =spc16
+            Visible: =locScanOpen
+            Width: =Parent.Width
+          Children:
+            - conQaQScanDialog:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  AlignInContainer: =AlignInContainer.Center
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrSurface
+                  FillPortions: =0
+                  Height: =420
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc12
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc16
+                  PaddingLeft: =spc16
+                  PaddingRight: =spc16
+                  PaddingTop: =spc16
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 2 * spc16, 480)
+                Children:
+                  - lblQaQScanTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Tiêu đề hộp thoại quét mã"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Bold
+                        Height: =26
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntH3
+                        Text: |-
+                          =Switch(locScanTarget,
+                            "po", "Quét Production Order",
+                            "part", "Quét Part No.",
+                            "Quét Serial sản phẩm")
+                        Wrap: =false
+                  - barQaQScanner:
+                      Control: BarcodeReader
+                      Properties:
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BarcodeType: ='BarcodeReader.BarcodeType'.Auto
+                        Height: =240
+                        OnScan: |-
+                          =UpdateContext({ locScanOpen: false })
+                          // TODO(quet-ma-vach) ten truong ket qua cua Barcodes chua xac dinh; nhap tay van la duong chinh
+                        ScanningMode: ='BarcodeReader.ScanningMode'.AutomaticallyScan
+                        ScanningQuality: ='BarcodeReader.ScanningQuality'.Automatic
+                        Text: ="Quét mã"
+                  - lblQaQScanHint:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Gợi ý nhập tay khi không quét được mã"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextMuted
+                        Font: =Font.'Segoe UI'
+                        Height: =18
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntCaption
+                        Text: ="Có thể nhập tay ở ô bên dưới nếu máy quét không đọc được mã."
+                  - conQaQScanActions:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =szTouchTarget
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutJustifyContent: =LayoutJustifyContent.End
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - btnQaQScanCancel:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Hủy quét mã"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Secondary
+                              Color: =clrTextPrimary
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              OnSelect: |-
+                                =UpdateContext({ locScanOpen: false })
+                              Size: =fntBody
+                              Text: ="Hủy"
+      - conQaQOverOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrOverlay
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Center
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutJustifyContent: =LayoutJustifyContent.Center
+            PaddingLeft: =spc16
+            PaddingRight: =spc16
+            Visible: =locOverOpen
+            Width: =Parent.Width
+          Children:
+            - conQaQOverDialog:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  AlignInContainer: =AlignInContainer.Center
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrSurface
+                  FillPortions: =0
+                  Height: =240
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc12
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc20
+                  PaddingLeft: =spc20
+                  PaddingRight: =spc20
+                  PaddingTop: =spc20
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 2 * spc16, 460)
+                Children:
+                  - lblQaQOverTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Vượt chỉ tiêu lấy mẫu QA"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Bold
+                        Height: =26
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntH3
+                        Text: ="Vượt chỉ tiêu lấy mẫu QA"
+                        Wrap: =false
+                  - lblQaQOverMsg:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Nội dung cảnh báo vượt chỉ tiêu lấy mẫu QA"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        AutoHeight: =true
+                        Color: =clrTextSecondary
+                        Font: =Font.'Segoe UI'
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBody
+                        Text: |-
+                          ="Production Order " & Upper(Trim(txtQaQPo.Text)) & " đã đủ chỉ tiêu tối thiểu "
+                          & locQaTarget & " mẫu. Bạn vẫn có thể kiểm tra thêm."
+                  - conQaQOverActions:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =szTouchTarget
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutJustifyContent: =LayoutJustifyContent.End
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - btnQaQOverCancel:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Hủy tạo thêm mẫu QA"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Secondary
+                              Color: =clrTextPrimary
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              OnSelect: |-
+                                =UpdateContext({ locOverOpen: false })
+                              Size: =fntBody
+                              Text: ="Hủy"
+                        - btnQaQOverConfirm:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Vẫn tạo mẫu QA"
+                              AlignInContainer: =AlignInContainer.Center
+                              BasePaletteColor: =clrNavy800
+                              Color: =clrTextInverse
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =150
+                              OnSelect: |-
+                                =UpdateContext({ locOverOpen: false, locOverAck: true });
+                                Select(btnQaQContinue)
+                              Size: =fntBody
+                              Text: ="Vẫn tạo mẫu"

@@ -1,0 +1,429 @@
+Screens:
+  ScrLogin:
+    Properties:
+      Fill: =clrNavy950
+      OnVisible: |-
+        =UpdateContext({
+          locSeedCode: "OP001",
+          locSeedPwd: "demo",
+          locLoginCode: "OP001",
+          locLoginPwd: "demo",
+          locLoginError: ""
+        })
+    Children:
+      - conLoginRoot:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrNavy950
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Center
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutOverflowY: =LayoutOverflow.Scroll
+            PaddingBottom: =spc32
+            PaddingLeft: =spc24
+            PaddingRight: =spc24
+            PaddingTop: =spc32
+            Width: =Parent.Width
+          Children:
+            - conLoginCard:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  AlignInContainer: =AlignInContainer.Center
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrSurface
+                  FillPortions: =0
+                  Height: |-
+                    =38 + 32 + 30 + 16 + szInput + 16 + szInput + szInput + 18
+                    + If(locLoginError <> "", 64, 0)
+                    + If(App.Width < 640, 6 * szTouchTarget + 5 * spc8, 3 * szTouchTarget + 2 * spc8)
+                    + 10 * spc12 + 2 * spc24
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc12
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc24
+                  PaddingLeft: =spc24
+                  PaddingRight: =spc24
+                  PaddingTop: =spc24
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 2 * spc24, 460)
+                Children:
+                  - lblLoginBrand:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="BVN"
+                        Align: =Align.Center
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrNavy900
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Bold
+                        Height: =46
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntH1
+                        Text: ="BVN"
+                        Wrap: =false
+                  - lblLoginBrandSub:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="ONLINE CHECKLIST QUALITY CONTROL"
+                        Align: =Align.Center
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextMuted
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Semibold
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntLabel
+                        Text: ="ONLINE CHECKLIST" & Char(10) & "QUALITY CONTROL"
+                  - lblLoginTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Đăng nhập"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Bold
+                        Height: =35
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntH2
+                        Text: ="Đăng nhập"
+                        Wrap: =false
+                  - lblLoginCodeLabel:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Tài khoản nội bộ"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextTertiary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =16
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntLabel
+                        Text: ="Tài khoản nội bộ"
+                        Wrap: =false
+                  - txtLoginCode:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Tài khoản nội bộ"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Default: =locSeedCode
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        OnChange: |-
+                          =UpdateContext({ locLoginCode: Self.Text, locLoginError: "" })
+                        Placeholder: ="OP001"
+                        Size: =fntBodyLarge
+                  - lblLoginPwdLabel:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Mật khẩu"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextTertiary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =16
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntLabel
+                        Text: ="Mật khẩu"
+                        Wrap: =false
+                  - txtLoginPwd:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Mật khẩu"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Default: =locSeedPwd
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        OnChange: |-
+                          =UpdateContext({ locLoginPwd: Self.Text, locLoginError: "" })
+                        Placeholder: ="Nhập mật khẩu"
+                        Size: =fntBodyLarge
+                        Type: =TextInputType.Password
+                  - lblLoginError:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Lỗi đăng nhập"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrDangerText
+                        Fill: =clrDangerBg
+                        Font: =Font.'Segoe UI'
+                        Height: =64
+                        PaddingBottom: =spc12
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc12
+                        PaddingTop: =spc12
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: =locLoginError
+                        Visible: =locLoginError <> ""
+                  - btnLoginSubmit:
+                      Control: ModernButton
+                      Properties:
+                        AccessibleLabel: ="Đăng nhập"
+                        Align: =Align.Center
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy800
+                        Color: =clrTextInverse
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =szInput
+                        Layout: =ButtonLayout.TextOnly
+                        OnSelect: |-
+                          =If(
+                            IsBlank(Trim(locLoginCode)) || IsBlank(locLoginPwd),
+                            UpdateContext({ locLoginError: "Không thể đăng nhập." }),
+                            With(
+                              { q: Upper(Trim(locLoginCode)) },
+                              With(
+                                { u: LookUp('User Profiles', bvnv2_employeecodenorm = q) },
+                                If(
+                                  IsBlank(u.bvnv2_userprofileid) || u.bvnv2_password <> locLoginPwd,
+                                  UpdateContext({ locLoginError: "Sai mã nhân viên hoặc mật khẩu." }),
+                                  u.statecode <> 'Status (User Profiles)'.Active,
+                                  UpdateContext({ locLoginError: "Tài khoản nội bộ đã bị khóa." }),
+                                  UpdateContext({ locLoginError: "" });
+                                  Set(gblCurrentUser, u);
+                                  Set(gblUserId, Text(u.bvnv2_userprofileid));
+                                  Set(gblRole, Text(u.bvnv2_role));
+                                  Set(gblSignedIn, true);
+                                  Set(gblLineName, Coalesce(u.bvnv2_LineId.bvnv2_name, u.bvnv2_linecode, "—"));
+                                  Set(gblShiftName, Coalesce(u.bvnv2_ShiftId.bvnv2_name, u.bvnv2_shiftcode, "—"));
+                                  Set(gblUnreadCount, 0);
+                                  Set(gblCtxInspectionId, "");
+                                  Set(gblCtxNgId, "");
+                                  Set(gblCtxRepeatFromId, "");
+                                  Set(gblCtxDetailId, "");
+                                  Set(gblCtxHistoryPreset, "");
+                                  Set(gblCtxFocusInspectionId, "");
+                                  Set(gblCtxRecordId, "");
+                                  If(
+                                    Text(u.bvnv2_role) = "Admin",
+                                    Navigate(ScrTemplates, ScreenTransition.None),
+                                    Text(u.bvnv2_role) = "QualityManager",
+                                    Navigate(ScrQmDashboard, ScreenTransition.None),
+                                    Navigate(ScrDashboard, ScreenTransition.None)
+                                  )
+                                )
+                              )
+                            )
+                          )
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Size: =fntBodyLarge
+                        Text: ="Đăng nhập"
+                        Tooltip: ="Đăng nhập"
+                        Width: =Parent.Width
+                  - lblLoginQuickTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Đăng nhập nhanh"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextTertiary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =18
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntLabel
+                        Text: ="Đăng nhập nhanh"
+                        Wrap: =false
+                  - conLoginQuick:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =If(App.Width < 640, 6 * szTouchTarget + 5 * spc8, 3 * szTouchTarget + 2 * spc8)
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        LayoutWrap: =true
+                      Children:
+                        - btnLoginQuickOp:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="OP001 Nguyễn Văn An · Operator"
+                              Align: =Align.Left
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrBorderStrong
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =1
+                              Color: =clrAccentStrong
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              Layout: =ButtonLayout.TextOnly
+                              LayoutMinWidth: =190
+                              OnSelect: |-
+                                =UpdateContext({ locSeedCode: "OP001", locSeedPwd: "demo", locLoginCode: "OP001", locLoginPwd: "demo" });
+                                Select(btnLoginSubmit)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntLabel
+                              Text: ="OP001 · Nguyễn Văn An"
+                              Tooltip: ="OP001 Nguyễn Văn An · Operator"
+                              Width: =If(App.Width < 640, Parent.Width, 190)
+                        - btnLoginQuickQa:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="QA001 Trần Thu Hà · QA"
+                              Align: =Align.Left
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrBorderStrong
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =1
+                              Color: =clrAccentStrong
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              Layout: =ButtonLayout.TextOnly
+                              LayoutMinWidth: =190
+                              OnSelect: |-
+                                =UpdateContext({ locSeedCode: "QA001", locSeedPwd: "demo", locLoginCode: "QA001", locLoginPwd: "demo" });
+                                Select(btnLoginSubmit)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntLabel
+                              Text: ="QA001 · Trần Thu Hà"
+                              Tooltip: ="QA001 Trần Thu Hà · QA"
+                              Width: =If(App.Width < 640, Parent.Width, 190)
+                        - btnLoginQuickSup:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="SUP001 Lê Minh Quân · Supervisor Operator"
+                              Align: =Align.Left
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrBorderStrong
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =1
+                              Color: =clrAccentStrong
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              Layout: =ButtonLayout.TextOnly
+                              LayoutMinWidth: =190
+                              OnSelect: |-
+                                =UpdateContext({ locSeedCode: "SUP001", locSeedPwd: "demo", locLoginCode: "SUP001", locLoginPwd: "demo" });
+                                Select(btnLoginSubmit)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntLabel
+                              Text: ="SUP001 · Lê Minh Quân"
+                              Tooltip: ="SUP001 Lê Minh Quân · Supervisor Operator"
+                              Width: =If(App.Width < 640, Parent.Width, 190)
+                        - btnLoginQuickSupQa:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="SUPQA001 Vũ Thanh Lan · Supervisor QA"
+                              Align: =Align.Left
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrBorderStrong
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =1
+                              Color: =clrAccentStrong
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              Layout: =ButtonLayout.TextOnly
+                              LayoutMinWidth: =190
+                              OnSelect: |-
+                                =UpdateContext({ locSeedCode: "SUPQA001", locSeedPwd: "demo", locLoginCode: "SUPQA001", locLoginPwd: "demo" });
+                                Select(btnLoginSubmit)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntLabel
+                              Text: ="SUPQA001 · Vũ Thanh Lan"
+                              Tooltip: ="SUPQA001 Vũ Thanh Lan · Supervisor QA"
+                              Width: =If(App.Width < 640, Parent.Width, 190)
+                        - btnLoginQuickQm:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="QM001 Phạm Ngọc Mai · Quality Manager"
+                              Align: =Align.Left
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrBorderStrong
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =1
+                              Color: =clrAccentStrong
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              Layout: =ButtonLayout.TextOnly
+                              LayoutMinWidth: =190
+                              OnSelect: |-
+                                =UpdateContext({ locSeedCode: "QM001", locSeedPwd: "demo", locLoginCode: "QM001", locLoginPwd: "demo" });
+                                Select(btnLoginSubmit)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntLabel
+                              Text: ="QM001 · Phạm Ngọc Mai"
+                              Tooltip: ="QM001 Phạm Ngọc Mai · Quality Manager"
+                              Width: =If(App.Width < 640, Parent.Width, 190)
+                        - btnLoginQuickAdm:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="ADM001 Đỗ Anh Tuấn · Admin"
+                              Align: =Align.Left
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrBorderStrong
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =1
+                              Color: =clrAccentStrong
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              Layout: =ButtonLayout.TextOnly
+                              LayoutMinWidth: =190
+                              OnSelect: |-
+                                =UpdateContext({ locSeedCode: "ADM001", locSeedPwd: "demo", locLoginCode: "ADM001", locLoginPwd: "demo" });
+                                Select(btnLoginSubmit)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntLabel
+                              Text: ="ADM001 · Đỗ Anh Tuấn"
+                              Tooltip: ="ADM001 Đỗ Anh Tuấn · Admin"
+                              Width: =If(App.Width < 640, Parent.Width, 190)

@@ -1,0 +1,2779 @@
+Screens:
+  ScrQmDashboard:
+    Properties:
+      Fill: =clrCanvas
+      OnVisible: |-
+        =UpdateContext({ locDrawerOpen: App.Width >= 900, locProfileOpen: false, locProfileMsg: "" });
+        ClearCollect(colQmLineOpts, { Key: "", Label: "Tất cả" });
+        Collect(colQmLineOpts,
+          ForAll(colLines As l,
+            { Key: l.bvnv2_linecode, Label: l.bvnv2_linecode & " · " & l.bvnv2_name }));
+        ClearCollect(colQmScope,
+          FirstN(
+            SortByColumns(
+              Filter('Inspections', bvnv2_submittedat > Date(2000, 1, 1)),
+              "bvnv2_submittedat",
+              SortOrder.Descending),
+            400));
+        Select(btnQmDashApply);
+        Set(gblCtxFocusInspectionId, "")
+    Children:
+      - conQmDashRoot:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrCanvas
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutDirection: =LayoutDirection.Vertical
+            Width: =Parent.Width
+          Children:
+            - conQmDashTopBar:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  Fill: =clrNavy950
+                  FillPortions: =0
+                  Height: =If(App.Width < 640, szTopbarCompact, szTopbar)
+                  LayoutAlignItems: =LayoutAlignItems.Center
+                  LayoutDirection: =LayoutDirection.Horizontal
+                  LayoutGap: =If(App.Width < 640, spc8, spc12)
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingLeft: =If(App.Width < 640, spc12, spc16)
+                  PaddingRight: =If(App.Width < 640, spc12, spc16)
+                Children:
+                  - icoQmDashMenu:
+                      Control: Classic/Icon
+                      Properties:
+                        AccessibleLabel: =If(locDrawerOpen, "Đóng menu", "Mở menu")
+                        Color: =clrTextInverse
+                        Height: =szTouchTarget
+                        HoverColor: =clrSelected
+                        HoverFill: =clrNavy800
+                        Icon: =Icon.Hamburger
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: !locDrawerOpen })
+                        PaddingBottom: =10
+                        PaddingLeft: =10
+                        PaddingRight: =10
+                        PaddingTop: =10
+                        Width: =szTouchTarget
+                  - conQmDashBrand:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =52
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        Width: =If(App.Width < 640, 68, 232)
+                      Children:
+                        - btnQmDashBrandMark:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="BVN — về màn hình mặc định"
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrSurface
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =2
+                              Color: =clrTextInverse
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Bold
+                              Height: =36
+                              LayoutMinWidth: =56
+                              OnSelect: |-
+                                =If(gblRole = "Admin",
+                                  Navigate(ScrTemplates, ScreenTransition.None),
+                                  If(gblRole = "QualityManager",
+                                    Navigate(ScrQmDashboard, ScreenTransition.None),
+                                    Navigate(ScrDashboard, ScreenTransition.None)))
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              RadiusBottomLeft: =0
+                              RadiusBottomRight: =0
+                              RadiusTopLeft: =0
+                              RadiusTopRight: =0
+                              Size: =fntBodyLarge
+                              Text: ="BVN"
+                              Width: =56
+                        - conQmDashBrandText:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              Height: =36
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =2
+                              LayoutJustifyContent: =LayoutJustifyContent.Center
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              Visible: =App.Width >= 640
+                            Children:
+                              - lblQmDashBrandWord:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Online Checklist"
+                                    Color: =clrTextInverse
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: ="ONLINE CHECKLIST"
+                                    Wrap: =false
+                              - lblQmDashBrandSub:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Quality Control"
+                                    Color: =clrNavy300
+                                    Font: =Font.'Segoe UI'
+                                    Height: =13
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: ="QUALITY CONTROL"
+                                    Wrap: =false
+                  - lblQmDashContext:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Dây chuyền và ca làm việc"
+                        Color: =clrNavy300
+                        Font: =Font.'Segoe UI'
+                        Height: =20
+                        LayoutMinWidth: =200
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntLabel
+                        Text: |-
+                          ="Line: " & gblLineName & "  ·  Ca: " & gblShiftName
+                        Visible: =App.Width >= 900
+                        Width: =180
+                        Wrap: =false
+                  - conQmDashTopSpacer:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =Color.Transparent
+                        Height: =8
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                  - avtQmDashUser:
+                      Control: Avatar
+                      Properties:
+                        AccessibleLabel: =gblCurrentUser.bvnv2_fullname
+                        Appearance: ='Avatar.Appearance'.Colorful
+                        Height: =36
+                        Name: =gblCurrentUser.bvnv2_fullname
+                        Shape: ='Avatar.Shape'.Circular
+                        Width: =36
+                  - btnQmDashProfile:
+                      Control: ModernButton
+                      Properties:
+                        AccessibleLabel: ="Mở thông tin cá nhân"
+                        Appearance: =ButtonAppearance.Transparent
+                        Color: =clrTextInverse
+                        Font: =Font.'Segoe UI'
+                        Height: =If(App.Width < 900, szTouchTarget, 52)
+                        LayoutMinWidth: =If(App.Width < 900, 0, 200)
+                        OnSelect: |-
+                          =UpdateContext({ locProfileOpen: true, locProfileMsg: "", locDrawerOpen: false })
+                        Size: =fntBody
+                        Text: |-
+                          =If(App.Width < 900,
+                            gblCurrentUser.bvnv2_fullname,
+                            gblCurrentUser.bvnv2_fullname & " · " & RoleLabel(gblRole))
+                        Width: =If(App.Width < 900, 96, 240)
+            - conQmDashBanners:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  Fill: =clrCanvas
+                  FillPortions: =0
+                  Height: |-
+                    =If(gblDraftSaveError <> "", 84, 0)
+                    + If(gblPersistenceError <> "", 104, 0)
+                    + If(gblDraftSaveError <> "" && gblPersistenceError <> "", spc8, 0)
+                    + spc16
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc8
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc8
+                  PaddingLeft: =If(App.Width >= 900, szSidebar + spc16, spc16)
+                  PaddingRight: =spc16
+                  PaddingTop: =spc8
+                  Visible: =gblDraftSaveError <> "" || gblPersistenceError <> ""
+                Children:
+                  - conQmDashBannerDraft:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =clrWarningBorder
+                        BorderThickness: =1
+                        Fill: =clrWarningBg
+                        FillPortions: =0
+                        Height: =84
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingBottom: =spc12
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc12
+                        PaddingTop: =spc12
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =gblDraftSaveError <> ""
+                      Children:
+                        - conQmDashBannerDraftText:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                            Children:
+                              - lblQmDashBannerDraftTitle:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Cảnh báo bản nháp chưa lưu"
+                                    Color: =clrWarningText
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBodyLarge
+                                    Text: ="Bản nháp chưa được lưu."
+                                    Wrap: =false
+                              - lblQmDashBannerDraftMsg:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chi tiết lỗi lưu bản nháp"
+                                    AutoHeight: =true
+                                    Color: =clrWarningText
+                                    Font: =Font.'Segoe UI'
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Coalesce(gblDraftSaveError, "Không thể lưu bản nháp trước khi rời màn hình.")
+                        - btnQmDashBannerDraftClose:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Đóng cảnh báo bản nháp"
+                              Appearance: =ButtonAppearance.Outline
+                              Color: =clrWarningText
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              OnSelect: =Set(gblDraftSaveError, "")
+                              Size: =fntBody
+                              Text: ="Đóng"
+                              Width: =88
+                  - conQmDashBannerPersist:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =clrDangerBorder
+                        BorderThickness: =1
+                        Fill: =clrDangerBg
+                        FillPortions: =0
+                        Height: =104
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =spc4
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingBottom: =spc12
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc12
+                        PaddingTop: =spc12
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =gblPersistenceError <> ""
+                      Children:
+                        - lblQmDashBannerPersistTitle:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Cảnh báo dữ liệu chưa lưu an toàn"
+                              Color: =clrDangerText
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =22
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBodyLarge
+                              Text: ="Dữ liệu chưa được lưu an toàn."
+                              Wrap: =false
+                        - lblQmDashBannerPersistMsg:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Chi tiết lỗi lưu dữ liệu"
+                              AutoHeight: =true
+                              Color: =clrDangerText
+                              Font: =Font.'Segoe UI'
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBody
+                              Text: =gblPersistenceError
+            - conQmDashContent:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  Fill: =clrCanvas
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc16
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  PaddingBottom: =spc24
+                  PaddingLeft: =If(App.Width >= 900 && locDrawerOpen, szSidebar + spc24, If(App.Width < 640, spc12, spc24))
+                  PaddingRight: =If(App.Width < 640, spc12, spc24)
+                  PaddingTop: =spc16
+                Children:
+                  - conQmDashHead:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        BorderStyle: =BorderStyle.None
+                        Fill: =Color.Transparent
+                        FillPortions: =0
+                        Height: =18 + spc8 + If(App.Width < 640, 2 * szTouchTarget + spc8, szTouchTarget)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - lblQmDashEyebrow:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Vai trò Quality Manager, chế độ kiểm toán"
+                              Color: =clrTextMuted
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =18
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntLabel
+                              Text: ="QUALITY MANAGER · AUDIT"
+                              Wrap: =false
+                        - conQmDashHeadRow:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderStyle: =BorderStyle.None
+                              Fill: =Color.Transparent
+                              FillPortions: =0
+                              Height: =If(App.Width < 640, 2 * szTouchTarget + spc8, szTouchTarget)
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc8
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              LayoutWrap: =true
+                            Children:
+                              - lblQmDashTitle:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Tiêu đề màn hình tổng quan chất lượng"
+                                    Color: =clrNavy900
+                                    FillPortions: =1
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =szTouchTarget
+                                    LayoutMinWidth: =220
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH2
+                                    Text: ="Tổng quan chất lượng · " & gblCurrentUser.bvnv2_fullname
+                                    Wrap: =false
+                              - btnQmDashOpenReports:
+                                  Control: ModernButton
+                                  Properties:
+                                    AccessibleLabel: ="Mở màn hình báo cáo"
+                                    BasePaletteColor: =clrNavy800
+                                    Color: =clrTextInverse
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =szTouchTarget
+                                    LayoutMinWidth: =150
+                                    OnSelect: |-
+                                      =Set(gblCtxFocusInspectionId, "");
+                                      Navigate(ScrReports, ScreenTransition.None)
+                                    RadiusBottomLeft: =radMd
+                                    RadiusBottomRight: =radMd
+                                    RadiusTopLeft: =radMd
+                                    RadiusTopRight: =radMd
+                                    Size: =fntBody
+                                    Text: ="Mở báo cáo"
+                  - btnQmDashApply:
+                      Control: ModernButton
+                      Properties:
+                        AccessibleLabel: ="Áp dụng bộ lọc"
+                        Height: =1
+                        OnSelect: |-
+                          =ClearCollect(colQmView,
+                            With(
+                              { q: Upper(Trim(txtQmDashSearch.Text)) },
+                              Filter(colQmScope,
+                                IsBlank(dtpQmDashFrom.SelectedDate) || bvnv2_submittedat >= dtpQmDashFrom.SelectedDate,
+                                IsBlank(dtpQmDashTo.SelectedDate) || bvnv2_submittedat < DateAdd(dtpQmDashTo.SelectedDate, 1, TimeUnit.Days),
+                                IsBlank(q) || StartsWith(bvnv2_unitserialnorm, q) || StartsWith(bvnv2_partidnorm, q) || StartsWith(bvnv2_partdescriptionnorm, q),
+                                drpQmDashLine.Selected.Key = "" || bvnv2_line = drpQmDashLine.Selected.Key,
+                                drpQmDashType.Selected.Key = "" || Text(bvnv2_producttype) = drpQmDashType.Selected.Key,
+                                drpQmDashStatus.Selected.Key = "" || Text(statuscode) = drpQmDashStatus.Selected.Key)))
+                        Text: =""
+                        Visible: =false
+                        Width: =1
+                  - conQmDashFilter:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =clrBorder
+                        BorderThickness: =1
+                        Fill: =clrSurface
+                        FillPortions: =0
+                        Height: |-
+                          =With(
+                            { cw: App.Width - If(App.Width >= 900, szSidebar, 0)
+                                  - 2 * If(App.Width < 640, spc12, spc24) - 2 * spc16 },
+                            With(
+                              { perRow: Max(1, RoundDown((cw + spc12) / (200 + spc12), 0)) },
+                              With(
+                                { rows: RoundUp(7 / perRow, 0) },
+                                rows * (16 + spc4 + szInput) + (rows - 1) * spc12)))
+                        LayoutAlignItems: =LayoutAlignItems.End
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        LayoutWrap: =true
+                        PaddingBottom: =spc12
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc12
+                        PaddingTop: =spc12
+                        RadiusBottomLeft: =radLg
+                        RadiusBottomRight: =radLg
+                        RadiusTopLeft: =radLg
+                        RadiusTopRight: =radLg
+                      Children:
+                        - conQmDashF1:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.End
+                              Height: =16 + spc4 + szInput
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =16 + spc4 + szInput
+                              LayoutMinWidth: =200
+                            Children:
+                              - lblQmDashF1:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Nhãn bộ lọc từ ngày"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="Từ ngày"
+                                    Wrap: =false
+                              - dtpQmDashFrom:
+                                  Control: ModernDatePicker
+                                  Properties:
+                                    AccessibleLabel: ="Lọc từ ngày ký gửi"
+                                    Appearance: =Appearance.Outline
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Format: =DatePickerFormat.Short
+                                    Height: =szInput
+                                    OnChange: =Select(btnQmDashApply)
+                                    Placeholder: ="dd/mm/yyyy"
+                                    Size: =fntBody
+                                    StartOfWeek: =StartOfWeek.Monday
+                        - conQmDashF2:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.End
+                              Height: =16 + spc4 + szInput
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =16 + spc4 + szInput
+                              LayoutMinWidth: =200
+                            Children:
+                              - lblQmDashF2:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Nhãn bộ lọc đến ngày"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="Đến ngày"
+                                    Wrap: =false
+                              - dtpQmDashTo:
+                                  Control: ModernDatePicker
+                                  Properties:
+                                    AccessibleLabel: ="Lọc đến ngày ký gửi"
+                                    Appearance: =Appearance.Outline
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Format: =DatePickerFormat.Short
+                                    Height: =szInput
+                                    OnChange: =Select(btnQmDashApply)
+                                    Placeholder: ="dd/mm/yyyy"
+                                    Size: =fntBody
+                                    StartDate: =dtpQmDashFrom.SelectedDate
+                                    StartOfWeek: =StartOfWeek.Monday
+                        - conQmDashF3:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.End
+                              FillPortions: =2
+                              Height: =16 + spc4 + szInput
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =16 + spc4 + szInput
+                              LayoutMinWidth: =280
+                            Children:
+                              - lblQmDashF3:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Nhãn bộ lọc máy và part number"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="Máy / Part No."
+                                    Wrap: =false
+                              - txtQmDashSearch:
+                                  Control: ModernTextInput
+                                  Properties:
+                                    AccessibleLabel: ="Tìm theo serial, part number hoặc mô tả"
+                                    Appearance: =Appearance.Outline
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szInput
+                                    OnChange: =Select(btnQmDashApply)
+                                    Placeholder: ="Bắt đầu bằng Serial, Part No. hoặc mô tả"
+                                    Size: =fntBody
+                                    TriggerOutput: =TriggerOutput.Delayed
+                                    Type: =TextInputType.Search
+                        - conQmDashF4:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.End
+                              Height: =16 + spc4 + szInput
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =16 + spc4 + szInput
+                              LayoutMinWidth: =200
+                            Children:
+                              - lblQmDashF4:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Nhãn bộ lọc dây chuyền"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="Line"
+                                    Wrap: =false
+                              - drpQmDashLine:
+                                  Control: ModernDropdown
+                                  Properties:
+                                    AccessibleLabel: ="Lọc theo dây chuyền"
+                                    Appearance: =Appearance.Outline
+                                    Color: =clrTextPrimary
+                                    Default: |-
+                                      ={Key: "", Label: "Tất cả"}
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szInput
+                                    ItemDisplayText: =ThisItem.Label
+                                    Items: =colQmLineOpts
+                                    OnChange: =Select(btnQmDashApply)
+                                    Size: =fntBody
+                        - conQmDashF5:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.End
+                              Height: =16 + spc4 + szInput
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =16 + spc4 + szInput
+                              LayoutMinWidth: =200
+                            Children:
+                              - lblQmDashF5:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Nhãn bộ lọc loại sản phẩm"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="Loại sản phẩm"
+                                    Wrap: =false
+                              - drpQmDashType:
+                                  Control: ModernDropdown
+                                  Properties:
+                                    AccessibleLabel: ="Lọc theo loại sản phẩm"
+                                    Appearance: =Appearance.Outline
+                                    Color: =clrTextPrimary
+                                    Default: |-
+                                      ={Key: "", Label: "Tất cả"}
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szInput
+                                    ItemDisplayText: =ThisItem.Label
+                                    Items: |-
+                                      =Table(
+                                        { Key: "", Label: "Tất cả" },
+                                        { Key: "GearBox", Label: "GearBox" },
+                                        { Key: "Motor", Label: "Motor" },
+                                        { Key: "GearMotor", Label: "GearMotor" })
+                                    OnChange: =Select(btnQmDashApply)
+                                    Size: =fntBody
+                        - conQmDashF6:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.End
+                              Height: =16 + spc4 + szInput
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =16 + spc4 + szInput
+                              LayoutMinWidth: =200
+                            Children:
+                              - lblQmDashF6:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Nhãn bộ lọc trạng thái"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntLabel
+                                    Text: ="Trạng thái"
+                                    Wrap: =false
+                              - drpQmDashStatus:
+                                  Control: ModernDropdown
+                                  Properties:
+                                    AccessibleLabel: ="Lọc theo trạng thái phiếu"
+                                    Appearance: =Appearance.Outline
+                                    Color: =clrTextPrimary
+                                    Default: |-
+                                      ={Key: "", Label: "Tất cả"}
+                                    Font: =Font.'Segoe UI'
+                                    Height: =szInput
+                                    ItemDisplayText: =ThisItem.Label
+                                    Items: |-
+                                      =Table(
+                                        { Key: "", Label: "Tất cả" },
+                                        { Key: "Draft", Label: "Bản nháp" },
+                                        { Key: "Cancelled", Label: "Đã hủy" },
+                                        { Key: "Voided", Label: "Đã vô hiệu" },
+                                        { Key: "Submitted", Label: "Chờ đối ứng" },
+                                        { Key: "CrossCheckFailed", Label: "NG đang mở" },
+                                        { Key: "PendingSupervisorConfirmation", Label: "Đã đối chiếu · Chờ Supervisor" },
+                                        { Key: "ShipmentOK", Label: "Shipment OK" })
+                                    OnChange: =Select(btnQmDashApply)
+                                    Size: =fntBody
+                        - btnQmDashClear:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Xóa toàn bộ bộ lọc"
+                              AlignInContainer: =AlignInContainer.End
+                              Appearance: =ButtonAppearance.Secondary
+                              Color: =clrTextPrimary
+                              Font: =Font.'Segoe UI'
+                              Height: =szInput
+                              LayoutMinWidth: =120
+                              OnSelect: |-
+                                =Reset(txtQmDashSearch);
+                                Reset(dtpQmDashFrom);
+                                Reset(dtpQmDashTo);
+                                Reset(drpQmDashLine);
+                                Reset(drpQmDashType);
+                                Reset(drpQmDashStatus);
+                                Select(btnQmDashApply)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Xóa lọc"
+                  - conQmDashStats:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: |-
+                          =With(
+                            { cw: App.Width - If(App.Width >= 900, szSidebar, 0)
+                                  - 2 * If(App.Width < 640, spc12, spc24) - 2 * spc16 },
+                            With(
+                              { perRow: Max(1, RoundDown((cw + spc12) / (216 + spc12), 0)) },
+                              With(
+                                { rows: RoundUp(5 / perRow, 0) },
+                                rows * (3 * szTouchTarget - spc4) + (rows - 1) * spc12)))
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        LayoutWrap: =true
+                      Children:
+                        - conQmDashStat1:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.Semilight
+                              Fill: =clrSurface
+                              Height: =3 * szTouchTarget - spc4
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =3 * szTouchTarget - spc4
+                              LayoutMinWidth: =216
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radLg
+                              RadiusBottomRight: =radLg
+                              RadiusTopLeft: =radLg
+                              RadiusTopRight: =radLg
+                            Children:
+                              - lblQmDashStat1Value:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Số phiếu đã gửi trong phạm vi lọc"
+                                    Color: =clrNavy900
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =46
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH1
+                                    Text: =Pad2(CountRows(colQmView))
+                                    Wrap: =false
+                              - lblQmDashStat1Caption:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chú thích thẻ phiếu đã gửi"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =60
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      ="Phiếu đã gửi" & Char(10)
+                                      & CountRows(Distinct(colQmView, bvnv2_unitserialnorm)) & " sản phẩm có phiếu đã gửi"
+                        - conQmDashStat2:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.Semilight
+                              Fill: =clrSurface
+                              Height: =3 * szTouchTarget - spc4
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =3 * szTouchTarget - spc4
+                              LayoutMinWidth: =216
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radLg
+                              RadiusBottomRight: =radLg
+                              RadiusTopLeft: =radLg
+                              RadiusTopRight: =radLg
+                            Children:
+                              - lblQmDashStat2Value:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Tỷ lệ phiếu có Fail"
+                                    Color: =clrDangerText
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =46
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH1
+                                    Text: |-
+                                      =Text(
+                                        Round(100
+                                          * CountRows(Filter(colQmView,
+                                              bvnv2_crosscheckoutcome = 'Cross Check Outcome (Inspections)'.MatchedFail
+                                              || bvnv2_crosscheckoutcome = 'Cross Check Outcome (Inspections)'.Mismatched))
+                                          / Max(1, CountRows(Filter(colQmView,
+                                              bvnv2_crosscheckoutcome <> 'Cross Check Outcome (Inspections)'.Pending))),
+                                          0)) & "%"
+                                    Wrap: =false
+                              - lblQmDashStat2Caption:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chú thích thẻ tỷ lệ phiếu có Fail"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =60
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      ="Tỷ lệ phiếu có Fail" & Char(10)
+                                      & CountRows(Filter(colQmView,
+                                          bvnv2_crosscheckoutcome = 'Cross Check Outcome (Inspections)'.MatchedFail
+                                          || bvnv2_crosscheckoutcome = 'Cross Check Outcome (Inspections)'.Mismatched))
+                                      & "/"
+                                      & CountRows(Filter(colQmView, bvnv2_crosscheckoutcome <> 'Cross Check Outcome (Inspections)'.Pending))
+                                      & " phiếu đã đối chiếu"
+                        - conQmDashStat3:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.Semilight
+                              Fill: =clrSurface
+                              Height: =3 * szTouchTarget - spc4
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =3 * szTouchTarget - spc4
+                              LayoutMinWidth: =216
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radLg
+                              RadiusBottomRight: =radLg
+                              RadiusTopLeft: =radLg
+                              RadiusTopRight: =radLg
+                            Children:
+                              - lblQmDashStat3Value:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Tỷ lệ NG trên sản phẩm QA"
+                                    Color: =clrDangerText
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =46
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH1
+                                    Text: |-
+                                      =Text(
+                                        Round(100
+                                          * CountRows(Filter(colQmView,
+                                              bvnv2_inspectiontype = 'Inspection Type (Inspections)'.QA,
+                                              bvnv2_ngstatus <> 'NG Status (Inspections)'.None))
+                                          / Max(1, CountRows(Filter(colQmView,
+                                              bvnv2_inspectiontype = 'Inspection Type (Inspections)'.QA))),
+                                          0)) & "%"
+                                    Wrap: =false
+                              - lblQmDashStat3Caption:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chú thích thẻ tỷ lệ NG"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =60
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      ="Tỷ lệ NG" & Char(10)
+                                      & CountRows(Filter(colQmView,
+                                          bvnv2_inspectiontype = 'Inspection Type (Inspections)'.QA,
+                                          bvnv2_ngstatus <> 'NG Status (Inspections)'.None))
+                                      & "/"
+                                      & CountRows(Filter(colQmView, bvnv2_inspectiontype = 'Inspection Type (Inspections)'.QA))
+                                      & " sản phẩm QA"
+                        - conQmDashStat4:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.Semilight
+                              Fill: =clrSurface
+                              Height: =3 * szTouchTarget - spc4
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =3 * szTouchTarget - spc4
+                              LayoutMinWidth: =216
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radLg
+                              RadiusBottomRight: =radLg
+                              RadiusTopLeft: =radLg
+                              RadiusTopRight: =radLg
+                            Children:
+                              - lblQmDashStat4Value:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Số phiếu chờ Supervisor xác nhận"
+                                    Color: =clrWarningText
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =46
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH1
+                                    Text: =Pad2(CountRows(Filter(colQmView, IsBlank(bvnv2_supervisorsignedat))))
+                                    Wrap: =false
+                              - lblQmDashStat4Caption:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chú thích thẻ chờ Supervisor xác nhận"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =60
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      ="Chờ Supervisor xác nhận" & Char(10)
+                                      & CountRows(Filter(colQmView, IsBlank(bvnv2_supervisorsignedat))) & " cặp đang là kết quả tạm"
+                        - conQmDashStat5:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.Semilight
+                              Fill: =clrSurface
+                              Height: =3 * szTouchTarget - spc4
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =3 * szTouchTarget - spc4
+                              LayoutMinWidth: =216
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radLg
+                              RadiusBottomRight: =radLg
+                              RadiusTopLeft: =radLg
+                              RadiusTopRight: =radLg
+                            Children:
+                              - lblQmDashStat5Value:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Số phiếu quá hạn xác nhận"
+                                    Color: =clrWarningText
+                                    Font: =Font.'Segoe UI'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =46
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntH1
+                                    Text: |-
+                                      =If(gblEscalationHours <= 0,
+                                        "00",
+                                        Pad2(CountRows(Filter(colQmView,
+                                          IsBlank(bvnv2_supervisorsignedat),
+                                          bvnv2_submittedat < DateAdd(Now(), -gblEscalationHours, TimeUnit.Hours)))))
+                                    Wrap: =false
+                              - lblQmDashStat5Caption:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chú thích thẻ quá hạn"
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Segoe UI'
+                                    Height: =60
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: ="Quá hạn" & Char(10) & "Theo ngưỡng cấu hình"
+                  - conQmDashBody:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: |-
+                          =If(App.Width < 1412,
+                            conQmDashLeft.Height + spc16 + conQmDashRight.Height,
+                            Max(conQmDashLeft.Height, conQmDashRight.Height))
+                        LayoutAlignItems: =If(App.Width < 1412, LayoutAlignItems.Stretch, LayoutAlignItems.Start)
+                        LayoutDirection: =If(App.Width < 1412, LayoutDirection.Vertical, LayoutDirection.Horizontal)
+                        LayoutGap: =spc16
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - conQmDashLeft:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              FillPortions: =If(App.Width < 1412, 0, 2)
+                              Height: =conQmDashRecent.Height
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =360
+                            Children:
+                              - conQmDashRecent:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    DropShadow: =DropShadow.Semilight
+                                    Fill: =clrSurface
+                                    FillPortions: =0
+                                    Height: =2 * spc16 + 46 + spc12 + conQmDashTblRecent.Height
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc12
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                    PaddingBottom: =spc16
+                                    PaddingLeft: =spc16
+                                    PaddingRight: =spc16
+                                    PaddingTop: =spc16
+                                    RadiusBottomLeft: =radLg
+                                    RadiusBottomRight: =radLg
+                                    RadiusTopLeft: =radLg
+                                    RadiusTopRight: =radLg
+                                  Children:
+                                    - conQmDashRecentHead:
+                                        Control: GroupContainer
+                                        Variant: AutoLayout
+                                        Properties:
+                                          FillPortions: =0
+                                          Height: =46
+                                          LayoutAlignItems: =LayoutAlignItems.Center
+                                          LayoutDirection: =LayoutDirection.Horizontal
+                                          LayoutGap: =spc8
+                                          LayoutMinHeight: =0
+                                          LayoutMinWidth: =0
+                                        Children:
+                                          - lblQmDashRecentTitle:
+                                              Control: ModernText
+                                              Properties:
+                                                AccessibleLabel: ="Hồ sơ gần đây, audit trail chỉ đọc"
+                                                Color: =clrTextPrimary
+                                                FillPortions: =1
+                                                Font: =Font.'Segoe UI'
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =46
+                                                LayoutMinWidth: =0
+                                                PaddingBottom: =0
+                                                PaddingLeft: =0
+                                                PaddingRight: =0
+                                                PaddingTop: =0
+                                                Size: =fntBodyLarge
+                                                Text: ="Hồ sơ gần đây" & Char(10) & "Audit trail · chỉ đọc"
+                                          - btnQmDashViewReports:
+                                              Control: ModernButton
+                                              Properties:
+                                                AccessibleLabel: ="Xem toàn bộ báo cáo"
+                                                Appearance: =ButtonAppearance.Subtle
+                                                Color: =clrAccentStrong
+                                                Font: =Font.'Segoe UI'
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =szTouchTarget
+                                                LayoutMinWidth: =160
+                                                OnSelect: |-
+                                                  =Set(gblCtxFocusInspectionId, "");
+                                                  Navigate(ScrReports, ScreenTransition.None)
+                                                RadiusBottomLeft: =radMd
+                                                RadiusBottomRight: =radMd
+                                                RadiusTopLeft: =radMd
+                                                RadiusTopRight: =radMd
+                                                Size: =fntBody
+                                                Text: ="Xem báo cáo →"
+                                    - conQmDashTblRecent:
+                                        Control: GroupContainer
+                                        Variant: AutoLayout
+                                        Properties:
+                                          BorderColor: =clrBorder
+                                          BorderThickness: =1
+                                          DropShadow: =DropShadow.Semilight
+                                          Fill: =clrSurface
+                                          FillPortions: =0
+                                          Height: |-
+                                            =34
+                                            + If(App.Width >= 1132, 34, 0)
+                                            + If(galQmDashRows.AllItemsCount = 0, 72, galQmDashRows.AllItemsCount * galQmDashRows.TemplateHeight)
+                                          LayoutAlignItems: =LayoutAlignItems.Stretch
+                                          LayoutDirection: =LayoutDirection.Vertical
+                                          LayoutMinHeight: =0
+                                          LayoutMinWidth: =0
+                                          RadiusBottomLeft: =radLg
+                                          RadiusBottomRight: =radLg
+                                          RadiusTopLeft: =radLg
+                                          RadiusTopRight: =radLg
+                                        Children:
+                                          - conQmDashTblHeadRecent:
+                                              Control: GroupContainer
+                                              Variant: AutoLayout
+                                              Properties:
+                                                Fill: =clrSurfaceAlt
+                                                FillPortions: =0
+                                                Height: =34
+                                                LayoutAlignItems: =LayoutAlignItems.Center
+                                                LayoutDirection: =LayoutDirection.Horizontal
+                                                LayoutGap: =spc8
+                                                LayoutMinHeight: =0
+                                                LayoutMinWidth: =0
+                                                PaddingLeft: =spc12
+                                                PaddingRight: =spc12
+                                                Visible: =App.Width >= 1132
+                                              Children:
+                                                - lblQmDashHdCode:
+                                                    Control: ModernText
+                                                    Properties:
+                                                      AccessibleLabel: ="Cột phiếu"
+                                                      Color: =clrTextTertiary
+                                                      FillPortions: =2
+                                                      Font: =Font.'Segoe UI'
+                                                      FontWeight: =FontWeight.Semibold
+                                                      Height: =34
+                                                      LayoutMinWidth: =0
+                                                      PaddingBottom: =0
+                                                      PaddingLeft: =0
+                                                      PaddingRight: =0
+                                                      PaddingTop: =0
+                                                      Size: =fntLabel
+                                                      Text: ="Phiếu"
+                                                      Wrap: =false
+                                                - lblQmDashHdSerial:
+                                                    Control: ModernText
+                                                    Properties:
+                                                      AccessibleLabel: ="Cột serial và part number"
+                                                      Color: =clrTextTertiary
+                                                      FillPortions: =2
+                                                      Font: =Font.'Segoe UI'
+                                                      FontWeight: =FontWeight.Semibold
+                                                      Height: =34
+                                                      LayoutMinWidth: =0
+                                                      PaddingBottom: =0
+                                                      PaddingLeft: =0
+                                                      PaddingRight: =0
+                                                      PaddingTop: =0
+                                                      Size: =fntLabel
+                                                      Text: ="Serial / Part No."
+                                                      Wrap: =false
+                                                - lblQmDashHdLine:
+                                                    Control: ModernText
+                                                    Properties:
+                                                      AccessibleLabel: ="Cột dây chuyền"
+                                                      Color: =clrTextTertiary
+                                                      Font: =Font.'Segoe UI'
+                                                      FontWeight: =FontWeight.Semibold
+                                                      Height: =34
+                                                      PaddingBottom: =0
+                                                      PaddingLeft: =0
+                                                      PaddingRight: =0
+                                                      PaddingTop: =0
+                                                      Size: =fntLabel
+                                                      Text: ="Line"
+                                                      Width: =80
+                                                      Wrap: =false
+                                                - lblQmDashHdUser:
+                                                    Control: ModernText
+                                                    Properties:
+                                                      AccessibleLabel: ="Cột người thực hiện"
+                                                      Color: =clrTextTertiary
+                                                      FillPortions: =2
+                                                      Font: =Font.'Segoe UI'
+                                                      FontWeight: =FontWeight.Semibold
+                                                      Height: =34
+                                                      LayoutMinWidth: =0
+                                                      PaddingBottom: =0
+                                                      PaddingLeft: =0
+                                                      PaddingRight: =0
+                                                      PaddingTop: =0
+                                                      Size: =fntLabel
+                                                      Text: ="Người thực hiện"
+                                                      Wrap: =false
+                                                - lblQmDashHdStatus:
+                                                    Control: ModernText
+                                                    Properties:
+                                                      AccessibleLabel: ="Cột trạng thái"
+                                                      Color: =clrTextTertiary
+                                                      Font: =Font.'Segoe UI'
+                                                      FontWeight: =FontWeight.Semibold
+                                                      Height: =34
+                                                      PaddingBottom: =0
+                                                      PaddingLeft: =0
+                                                      PaddingRight: =0
+                                                      PaddingTop: =0
+                                                      Size: =fntLabel
+                                                      Text: ="Trạng thái"
+                                                      Width: =200
+                                                      Wrap: =false
+                                                - lblQmDashHdAction:
+                                                    Control: ModernText
+                                                    Properties:
+                                                      AccessibleLabel: ="Cột thao tác"
+                                                      Color: =clrTextTertiary
+                                                      Font: =Font.'Segoe UI'
+                                                      FontWeight: =FontWeight.Semibold
+                                                      Height: =34
+                                                      PaddingBottom: =0
+                                                      PaddingLeft: =0
+                                                      PaddingRight: =0
+                                                      PaddingTop: =0
+                                                      Size: =fntLabel
+                                                      Text: =""
+                                                      Width: =140
+                                                      Wrap: =false
+                                          - galQmDashRows:
+                                              Control: Gallery
+                                              Variant: Vertical
+                                              Properties:
+                                                AccessibleLabel: ="Danh sách hồ sơ kiểm tra gần đây"
+                                                FillPortions: =0
+                                                Height: =Self.AllItemsCount * Self.TemplateHeight
+                                                Items: =FirstN(SortByColumns(colQmView, "modifiedon", SortOrder.Descending), 8)
+                                                Selectable: =false
+                                                ShowScrollbar: =false
+                                                TabIndex: =0
+                                                TemplatePadding: =0
+                                                TemplateSize: =If(App.Width < 1132, 284, 72)
+                                                Visible: =Self.AllItemsCount > 0
+                                              Children:
+                                                - conQmDashRow:
+                                                    Control: GroupContainer
+                                                    Variant: AutoLayout
+                                                    Properties:
+                                                      BorderColor: =clrBorderSubtle
+                                                      BorderThickness: =1
+                                                      Fill: =clrSurface
+                                                      Height: =Parent.TemplateHeight
+                                                      LayoutAlignItems: =LayoutAlignItems.Stretch
+                                                      LayoutDirection: =If(App.Width < 1132, LayoutDirection.Vertical, LayoutDirection.Horizontal)
+                                                      LayoutGap: =spc8
+                                                      PaddingBottom: =spc8
+                                                      PaddingLeft: =spc12
+                                                      PaddingRight: =spc12
+                                                      PaddingTop: =spc8
+                                                      Width: =Parent.TemplateWidth
+                                                    Children:
+                                                      - lblQmDashRowCode:
+                                                          Control: ModernText
+                                                          Properties:
+                                                            AccessibleLabel: ="Phiếu " & ThisItem.bvnv2_inspectionno & ", ký gửi " & Vn(ThisItem.bvnv2_submittedat)
+                                                            Color: =clrTextPrimary
+                                                            FillPortions: =If(App.Width < 1132, 0, 2)
+                                                            Font: =Font.'Segoe UI'
+                                                            FontWeight: =FontWeight.Semibold
+                                                            Height: =36
+                                                            LayoutMinWidth: =0
+                                                            PaddingBottom: =0
+                                                            PaddingLeft: =0
+                                                            PaddingRight: =0
+                                                            PaddingTop: =0
+                                                            Size: =fntBody
+                                                            Text: =ThisItem.bvnv2_inspectionno & Char(10) & Vn(ThisItem.bvnv2_submittedat)
+                                                            Wrap: =false
+                                                      - lblQmDashRowSerial:
+                                                          Control: ModernText
+                                                          Properties:
+                                                            AccessibleLabel: ="Serial " & ThisItem.bvnv2_unitserial & ", part " & ThisItem.bvnv2_partid
+                                                            Color: =clrTextSecondary
+                                                            FillPortions: =If(App.Width < 1132, 0, 2)
+                                                            Font: =Font.'Segoe UI'
+                                                            Height: =36
+                                                            LayoutMinWidth: =0
+                                                            PaddingBottom: =0
+                                                            PaddingLeft: =0
+                                                            PaddingRight: =0
+                                                            PaddingTop: =0
+                                                            Size: =fntBody
+                                                            Text: =ThisItem.bvnv2_unitserial & Char(10) & ThisItem.bvnv2_partid
+                                                            Wrap: =false
+                                                      - lblQmDashRowLine:
+                                                          Control: ModernText
+                                                          Properties:
+                                                            AccessibleLabel: ="Dây chuyền " & Coalesce(ThisItem.bvnv2_line, "chưa có")
+                                                            Color: =clrTextSecondary
+                                                            Font: =Font.'Segoe UI'
+                                                            Height: =20
+                                                            PaddingBottom: =0
+                                                            PaddingLeft: =0
+                                                            PaddingRight: =0
+                                                            PaddingTop: =0
+                                                            Size: =fntBody
+                                                            Text: =Coalesce(ThisItem.bvnv2_line, "—")
+                                                            Width: =80
+                                                            Wrap: =false
+                                                      - lblQmDashRowUser:
+                                                          Control: ModernText
+                                                          Properties:
+                                                            AccessibleLabel: ="Người thực hiện " & Coalesce(ThisItem.bvnv2_InspectorId.bvnv2_fullname, "chưa có")
+                                                            Color: =clrTextSecondary
+                                                            FillPortions: =If(App.Width < 1132, 0, 2)
+                                                            Font: =Font.'Segoe UI'
+                                                            Height: =36
+                                                            LayoutMinWidth: =0
+                                                            PaddingBottom: =0
+                                                            PaddingLeft: =0
+                                                            PaddingRight: =0
+                                                            PaddingTop: =0
+                                                            Size: =fntBody
+                                                            Text: =Coalesce(ThisItem.bvnv2_InspectorId.bvnv2_fullname, "—") & Char(10) & Text(ThisItem.bvnv2_inspectiontype)
+                                                            Wrap: =false
+                                                      - conQmDashRowStatus:
+                                                          Control: GroupContainer
+                                                          Variant: AutoLayout
+                                                          Properties:
+                                                            FillPortions: =0
+                                                            Height: =56
+                                                            LayoutDirection: =LayoutDirection.Vertical
+                                                            LayoutGap: =spc4
+                                                            LayoutMinHeight: =0
+                                                            LayoutMinWidth: =0
+                                                            Width: =200
+                                                          Children:
+                                                            - bdgQmDashRowStatus1:
+                                                                Control: Badge
+                                                                Properties:
+                                                                  AccessibleLabel: =StatusLabel(Text(ThisItem.statuscode))
+                                                                  Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                                  Content: =StatusLabel(Text(ThisItem.statuscode))
+                                                                  Font: =Font.'Segoe UI'
+                                                                  FontColor: =ToneText(StatusTone(Text(ThisItem.statuscode)))
+                                                                  FontSize: =fntLabel
+                                                                  FontWeight: =FontWeight.Semibold
+                                                                  Height: =26
+                                                                  Shape: ='BadgeCanvas.Shape'.Rounded
+                                                                  Width: =190
+                                                            - bdgQmDashRowStatus2:
+                                                                Control: Badge
+                                                                Properties:
+                                                                  AccessibleLabel: ="Supervisor " & If(IsBlank(ThisItem.bvnv2_supervisorsignedat), "chờ ký", "đã ký")
+                                                                  Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                                  Content: =If(IsBlank(ThisItem.bvnv2_supervisorsignedat), "Chờ ký", "Đã ký")
+                                                                  Font: =Font.'Segoe UI'
+                                                                  FontColor: =If(IsBlank(ThisItem.bvnv2_supervisorsignedat), ToneText("warn"), ToneText("ok"))
+                                                                  FontSize: =fntLabel
+                                                                  FontWeight: =FontWeight.Semibold
+                                                                  Height: =26
+                                                                  Shape: ='BadgeCanvas.Shape'.Rounded
+                                                                  Visible: |-
+                                                                    =Text(ThisItem.statuscode) = "Submitted"
+                                                                    || Text(ThisItem.statuscode) = "PendingSupervisorConfirmation"
+                                                                    || Text(ThisItem.statuscode) = "CrossCheckFailed"
+                                                                  Width: =110
+                                                      - btnQmDashRowOpen:
+                                                          Control: ModernButton
+                                                          Properties:
+                                                            AccessibleLabel: ="Mở báo cáo cho phiếu " & ThisItem.bvnv2_inspectionno
+                                                            Appearance: =ButtonAppearance.Outline
+                                                            Color: =clrAccentStrong
+                                                            Font: =Font.'Segoe UI'
+                                                            FontWeight: =FontWeight.Semibold
+                                                            Height: =szTouchTarget
+                                                            OnSelect: |-
+                                                              =Set(gblCtxFocusInspectionId, Text(ThisItem.bvnv2_inspectionid));
+                                                              Navigate(ScrReports, ScreenTransition.None)
+                                                            RadiusBottomLeft: =radMd
+                                                            RadiusBottomRight: =radMd
+                                                            RadiusTopLeft: =radMd
+                                                            RadiusTopRight: =radMd
+                                                            Size: =fntBody
+                                                            Text: ="Mở báo cáo →"
+                                                            Width: =If(App.Width < 1132, Parent.Width - 2 * spc12, 140)
+                                          - lblQmDashEmpty:
+                                              Control: ModernText
+                                              Properties:
+                                                AccessibleLabel: ="Không có hồ sơ trong phạm vi lọc"
+                                                Align: =Align.Center
+                                                Color: =clrTextMuted
+                                                Fill: =clrSurfaceAlt
+                                                Font: =Font.'Segoe UI'
+                                                Height: =72
+                                                PaddingBottom: =0
+                                                PaddingLeft: =0
+                                                PaddingRight: =0
+                                                PaddingTop: =0
+                                                Size: =fntBody
+                                                Text: ="Không có hồ sơ trong phạm vi lọc."
+                                                Visible: =galQmDashRows.AllItemsCount = 0
+                                                Wrap: =false
+                        - conQmDashRight:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              FillPortions: =If(App.Width < 1412, 0, 1)
+                              Height: |-
+                                =230 + 150 + 2 * spc16
+                                + 2 * spc16 + 26 + spc12
+                                + If(CountRows(colQmView) = 0,
+                                    26,
+                                    Max(1, CountRows(Distinct(colQmView, Text(statuscode)))) * 26
+                                      + (Max(1, CountRows(Distinct(colQmView, Text(statuscode)))) - 1) * spc8)
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc16
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =300
+                            Children:
+                              - conQmDashQuality:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    DropShadow: =DropShadow.Semilight
+                                    Fill: =clrSurface
+                                    FillPortions: =0
+                                    Height: =230
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc12
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                    PaddingBottom: =spc16
+                                    PaddingLeft: =spc16
+                                    PaddingRight: =spc16
+                                    PaddingTop: =spc16
+                                    RadiusBottomLeft: =radLg
+                                    RadiusBottomRight: =radLg
+                                    RadiusTopLeft: =radLg
+                                    RadiusTopRight: =radLg
+                                  Children:
+                                    - lblQmDashQualityTitle:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Chất lượng theo loại sản phẩm"
+                                          Color: =clrTextPrimary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =66
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBodyLarge
+                                          Text: ="Chất lượng theo loại" & Char(10) & "Chỉ tính cặp Operator – QA đã đối chiếu cùng vòng"
+                                    - lblQmDashQualityGb:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Thống kê chất lượng loại GearBox"
+                                          Color: =clrTextSecondary
+                                          Font: =Font.'Segoe UI'
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: |-
+                                            ="GearBox · "
+                                            & CountRows(Distinct(Filter(colQmView, Text(bvnv2_producttype) = "GearBox"), bvnv2_unitserialnorm)) & " sản phẩm · Lượt kiểm "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "GearBox")) & " · Fail "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "GearBox", bvnv2_crosscheckoutcome = 'Cross Check Outcome (Inspections)'.MatchedFail)) & " · NG "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "GearBox", bvnv2_ngstatus <> 'NG Status (Inspections)'.None))
+                                          Wrap: =false
+                                    - lblQmDashQualityMt:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Thống kê chất lượng loại Motor"
+                                          Color: =clrTextSecondary
+                                          Font: =Font.'Segoe UI'
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: |-
+                                            ="Motor · "
+                                            & CountRows(Distinct(Filter(colQmView, Text(bvnv2_producttype) = "Motor"), bvnv2_unitserialnorm)) & " sản phẩm · Lượt kiểm "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "Motor")) & " · Fail "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "Motor", bvnv2_crosscheckoutcome = 'Cross Check Outcome (Inspections)'.MatchedFail)) & " · NG "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "Motor", bvnv2_ngstatus <> 'NG Status (Inspections)'.None))
+                                          Wrap: =false
+                                    - lblQmDashQualityGm:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Thống kê chất lượng loại GearMotor"
+                                          Color: =clrTextSecondary
+                                          Font: =Font.'Segoe UI'
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: |-
+                                            ="GearMotor · "
+                                            & CountRows(Distinct(Filter(colQmView, Text(bvnv2_producttype) = "GearMotor"), bvnv2_unitserialnorm)) & " sản phẩm · Lượt kiểm "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "GearMotor")) & " · Fail "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "GearMotor", bvnv2_crosscheckoutcome = 'Cross Check Outcome (Inspections)'.MatchedFail)) & " · NG "
+                                            & CountRows(Filter(colQmView, Text(bvnv2_producttype) = "GearMotor", bvnv2_ngstatus <> 'NG Status (Inspections)'.None))
+                                          Wrap: =false
+                              - conQmDashStatusMix:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    DropShadow: =DropShadow.Semilight
+                                    Fill: =clrSurface
+                                    FillPortions: =0
+                                    Height: |-
+                                      =2 * spc16 + 26 + spc12
+                                      + If(CountRows(colQmView) = 0,
+                                          26,
+                                          Max(1, CountRows(Distinct(colQmView, Text(statuscode)))) * 26
+                                            + (Max(1, CountRows(Distinct(colQmView, Text(statuscode)))) - 1) * spc8)
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc12
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                    PaddingBottom: =spc16
+                                    PaddingLeft: =spc16
+                                    PaddingRight: =spc16
+                                    PaddingTop: =spc16
+                                    RadiusBottomLeft: =radLg
+                                    RadiusBottomRight: =radLg
+                                    RadiusTopLeft: =radLg
+                                    RadiusTopRight: =radLg
+                                  Children:
+                                    - lblQmDashStatusTitle:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Phân bố trạng thái hồ sơ"
+                                          Color: =clrTextPrimary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =26
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntH3
+                                          Text: ="Trạng thái hồ sơ"
+                                          Wrap: =false
+                                    - conQmDashStatusChips:
+                                        Control: GroupContainer
+                                        Variant: AutoLayout
+                                        Properties:
+                                          FillPortions: =0
+                                          Height: |-
+                                            =Max(1, CountRows(Distinct(colQmView, Text(statuscode)))) * 26
+                                            + (Max(1, CountRows(Distinct(colQmView, Text(statuscode)))) - 1) * spc8
+                                          LayoutDirection: =LayoutDirection.Horizontal
+                                          LayoutGap: =spc8
+                                          LayoutMinHeight: =0
+                                          LayoutMinWidth: =0
+                                          LayoutWrap: =true
+                                          Visible: =CountRows(colQmView) > 0
+                                        Children:
+                                          - bdgQmDashSt1:
+                                              Control: Badge
+                                              Properties:
+                                                AccessibleLabel: =StatusLabel("Draft") & ", " & CountRows(Filter(colQmView, Text(statuscode) = "Draft")) & " phiếu"
+                                                Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                Content: =StatusLabel("Draft") & " · " & CountRows(Filter(colQmView, Text(statuscode) = "Draft"))
+                                                Font: =Font.'Segoe UI'
+                                                FontColor: =ToneText(StatusTone("Draft"))
+                                                FontSize: =fntLabel
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =26
+                                                Shape: ='BadgeCanvas.Shape'.Rounded
+                                                Visible: =CountRows(Filter(colQmView, Text(statuscode) = "Draft")) > 0
+                                                Width: =230
+                                          - bdgQmDashSt2:
+                                              Control: Badge
+                                              Properties:
+                                                AccessibleLabel: =StatusLabel("Cancelled") & ", " & CountRows(Filter(colQmView, Text(statuscode) = "Cancelled")) & " phiếu"
+                                                Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                Content: =StatusLabel("Cancelled") & " · " & CountRows(Filter(colQmView, Text(statuscode) = "Cancelled"))
+                                                Font: =Font.'Segoe UI'
+                                                FontColor: =ToneText(StatusTone("Cancelled"))
+                                                FontSize: =fntLabel
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =26
+                                                Shape: ='BadgeCanvas.Shape'.Rounded
+                                                Visible: =CountRows(Filter(colQmView, Text(statuscode) = "Cancelled")) > 0
+                                                Width: =230
+                                          - bdgQmDashSt3:
+                                              Control: Badge
+                                              Properties:
+                                                AccessibleLabel: =StatusLabel("Voided") & ", " & CountRows(Filter(colQmView, Text(statuscode) = "Voided")) & " phiếu"
+                                                Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                Content: =StatusLabel("Voided") & " · " & CountRows(Filter(colQmView, Text(statuscode) = "Voided"))
+                                                Font: =Font.'Segoe UI'
+                                                FontColor: =ToneText(StatusTone("Voided"))
+                                                FontSize: =fntLabel
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =26
+                                                Shape: ='BadgeCanvas.Shape'.Rounded
+                                                Visible: =CountRows(Filter(colQmView, Text(statuscode) = "Voided")) > 0
+                                                Width: =230
+                                          - bdgQmDashSt4:
+                                              Control: Badge
+                                              Properties:
+                                                AccessibleLabel: =StatusLabel("Submitted") & ", " & CountRows(Filter(colQmView, Text(statuscode) = "Submitted")) & " phiếu"
+                                                Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                Content: =StatusLabel("Submitted") & " · " & CountRows(Filter(colQmView, Text(statuscode) = "Submitted"))
+                                                Font: =Font.'Segoe UI'
+                                                FontColor: =ToneText(StatusTone("Submitted"))
+                                                FontSize: =fntLabel
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =26
+                                                Shape: ='BadgeCanvas.Shape'.Rounded
+                                                Visible: =CountRows(Filter(colQmView, Text(statuscode) = "Submitted")) > 0
+                                                Width: =230
+                                          - bdgQmDashSt5:
+                                              Control: Badge
+                                              Properties:
+                                                AccessibleLabel: =StatusLabel("CrossCheckFailed") & ", " & CountRows(Filter(colQmView, Text(statuscode) = "CrossCheckFailed")) & " phiếu"
+                                                Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                Content: =StatusLabel("CrossCheckFailed") & " · " & CountRows(Filter(colQmView, Text(statuscode) = "CrossCheckFailed"))
+                                                Font: =Font.'Segoe UI'
+                                                FontColor: =ToneText(StatusTone("CrossCheckFailed"))
+                                                FontSize: =fntLabel
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =26
+                                                Shape: ='BadgeCanvas.Shape'.Rounded
+                                                Visible: =CountRows(Filter(colQmView, Text(statuscode) = "CrossCheckFailed")) > 0
+                                                Width: =230
+                                          - bdgQmDashSt6:
+                                              Control: Badge
+                                              Properties:
+                                                AccessibleLabel: =StatusLabel("PendingSupervisorConfirmation") & ", " & CountRows(Filter(colQmView, Text(statuscode) = "PendingSupervisorConfirmation")) & " phiếu"
+                                                Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                Content: =StatusLabel("PendingSupervisorConfirmation") & " · " & CountRows(Filter(colQmView, Text(statuscode) = "PendingSupervisorConfirmation"))
+                                                Font: =Font.'Segoe UI'
+                                                FontColor: =ToneText(StatusTone("PendingSupervisorConfirmation"))
+                                                FontSize: =fntLabel
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =26
+                                                Shape: ='BadgeCanvas.Shape'.Rounded
+                                                Visible: =CountRows(Filter(colQmView, Text(statuscode) = "PendingSupervisorConfirmation")) > 0
+                                                Width: =230
+                                          - bdgQmDashSt7:
+                                              Control: Badge
+                                              Properties:
+                                                AccessibleLabel: =StatusLabel("ShipmentOK") & ", " & CountRows(Filter(colQmView, Text(statuscode) = "ShipmentOK")) & " phiếu"
+                                                Appearance: ='BadgeCanvas.Appearance'.Tint
+                                                Content: =StatusLabel("ShipmentOK") & " · " & CountRows(Filter(colQmView, Text(statuscode) = "ShipmentOK"))
+                                                Font: =Font.'Segoe UI'
+                                                FontColor: =ToneText(StatusTone("ShipmentOK"))
+                                                FontSize: =fntLabel
+                                                FontWeight: =FontWeight.Semibold
+                                                Height: =26
+                                                Shape: ='BadgeCanvas.Shape'.Rounded
+                                                Visible: =CountRows(Filter(colQmView, Text(statuscode) = "ShipmentOK")) > 0
+                                                Width: =230
+                                    - lblQmDashStatusEmpty:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Không có dữ liệu trạng thái"
+                                          Color: =clrTextMuted
+                                          Font: =Font.'Segoe UI'
+                                          Height: =26
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: ="Không có dữ liệu."
+                                          Visible: =CountRows(colQmView) = 0
+                                          Wrap: =false
+                              - conQmDashScope:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    DropShadow: =DropShadow.Semilight
+                                    Fill: =clrSurface
+                                    FillPortions: =0
+                                    Height: =150
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc12
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                    PaddingBottom: =spc16
+                                    PaddingLeft: =spc16
+                                    PaddingRight: =spc16
+                                    PaddingTop: =spc16
+                                    RadiusBottomLeft: =radLg
+                                    RadiusBottomRight: =radLg
+                                    RadiusTopLeft: =radLg
+                                    RadiusTopRight: =radLg
+                                  Children:
+                                    - lblQmDashScopeTitle:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Phạm vi quyền của Quality Manager"
+                                          Color: =clrTextPrimary
+                                          Font: =Font.'Segoe UI'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =26
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntH3
+                                          Text: ="Phạm vi quyền"
+                                          Wrap: =false
+                                    - lblQmDashScopeText:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Mô tả phạm vi quyền chỉ đọc"
+                                          Color: =clrTextSecondary
+                                          Font: =Font.'Segoe UI'
+                                          Height: =80
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntBody
+                                          Text: ="Quality Manager chỉ đọc dữ liệu vận hành và dùng kết quả cho kiểm toán; không ký xác nhận, đóng NG hoặc sửa hồ sơ."
+      - conQmDashDrawerOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =Color.Transparent
+            Height: =Parent.Height - If(App.Width < 640, szTopbarCompact, szTopbar)
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutDirection: =LayoutDirection.Horizontal
+            Visible: =locDrawerOpen
+            Width: =If(App.Width >= 900, szSidebar, Parent.Width)
+            Y: =If(App.Width < 640, szTopbarCompact, szTopbar)
+          Children:
+            - conQmDashDrawerPanel:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrNavy900
+                  FillPortions: =0
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc8
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc16
+                  PaddingLeft: =spc12
+                  PaddingRight: =spc12
+                  PaddingTop: =spc16
+                  Width: =If(App.Width >= 900, szSidebar, Min(Parent.Width - 56, If(App.Width < 640, 260, 280)))
+                Children:
+                  - conQmDashDrawerUser:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =56
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        Visible: =App.Width < 900
+                      Children:
+                        - avtQmDashDrawerUser:
+                            Control: Avatar
+                            Properties:
+                              AccessibleLabel: =gblCurrentUser.bvnv2_fullname
+                              Appearance: ='Avatar.Appearance'.Colorful
+                              Height: =40
+                              Name: =gblCurrentUser.bvnv2_fullname
+                              Shape: ='Avatar.Shape'.Circular
+                              Width: =40
+                        - lblQmDashDrawerUser:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Người dùng đang đăng nhập và vai trò"
+                              Color: =clrTextInverse
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              Height: =40
+                              LayoutMinWidth: =0
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBody
+                              Text: =gblCurrentUser.bvnv2_fullname & Char(10) & RoleLabel(gblRole)
+                  - conQmDashNavDashboardRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy700
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "dashboard")
+                      Children:
+                        - icoQmDashNavDashboard:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrNavy800
+                              Fill: =clrSelected
+                              Height: =22
+                              Icon: =Icon.Home
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                If(gblRole = "QualityManager",
+                                  Navigate(ScrQmDashboard, ScreenTransition.None),
+                                  Navigate(ScrDashboard, ScreenTransition.None))
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavDashboard:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrTextInverse
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                If(gblRole = "QualityManager",
+                                  Navigate(ScrQmDashboard, ScreenTransition.None),
+                                  Navigate(ScrDashboard, ScreenTransition.None))
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Tổng quan"
+                  - conQmDashNavNewRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "new")
+                      Children:
+                        - icoQmDashNavNew:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Add
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNew, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavNew:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNew, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Kiểm tra"
+                  - conQmDashNavQaQueueRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "qa-queue")
+                      Children:
+                        - icoQmDashNavQaQueue:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Waypoint
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrQaQueue, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavQaQueue:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrQaQueue, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Kiểm tra QA"
+                  - conQmDashNavApprovalRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "approval")
+                      Children:
+                        - icoQmDashNavApproval:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Check
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrApproval, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavApproval:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrApproval, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Xác nhận phiếu"
+                  - conQmDashNavNotificationsRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "notifications")
+                      Children:
+                        - icoQmDashNavNotifications:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Bell
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNotifications, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavNotifications:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrNotifications, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Thông báo"
+                  - conQmDashNavHistoryRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "history")
+                      Children:
+                        - icoQmDashNavHistory:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.History
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrHistory, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavHistory:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrHistory, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Lịch sử"
+                  - conQmDashNavReportsRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "reports")
+                      Children:
+                        - icoQmDashNavReports:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.TrendingUpwards
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrReports, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavReports:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrReports, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Báo cáo"
+                  - conQmDashNavTemplatesRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "templates")
+                      Children:
+                        - icoQmDashNavTemplates:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Items
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrTemplates, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavTemplates:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrTemplates, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Mẫu checklist"
+                  - conQmDashNavAdminRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                        Visible: =CanSeeMenu(gblRole, "admin")
+                      Children:
+                        - icoQmDashNavAdmin:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Settings
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrAdmin, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashNavAdmin:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Navigate(ScrAdmin, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Quản trị"
+                  - conQmDashDrawerSpacer:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =Color.Transparent
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                  - conQmDashDrawerLogoutRow:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =clrNavy900
+                        FillPortions: =0
+                        Height: =szInput
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc12
+                        PaddingRight: =spc8
+                        RadiusBottomLeft: =radMd
+                        RadiusBottomRight: =radMd
+                        RadiusTopLeft: =radMd
+                        RadiusTopRight: =radMd
+                      Children:
+                        - icoQmDashDrawerLogout:
+                            Control: Classic/Icon
+                            Properties:
+                              Color: =clrSelected
+                              Fill: =clrNavy800
+                              Height: =22
+                              Icon: =Icon.Leave
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Set(gblSignedIn, false);
+                                Set(gblRole, "");
+                                Set(gblUserId, "");
+                                Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
+                                Set(gblLineName, "");
+                                Set(gblShiftName, "");
+                                Set(gblUnreadCount, 0);
+                                Navigate(ScrLogin, ScreenTransition.None)
+                              PaddingBottom: =3
+                              PaddingLeft: =3
+                              PaddingRight: =3
+                              PaddingTop: =3
+                              Width: =22
+                        - btnQmDashDrawerLogout:
+                            Control: Classic/Button
+                            Properties:
+                              Align: =Align.Left
+                              BorderStyle: =BorderStyle.None
+                              BorderThickness: =0
+                              Color: =clrBorder
+                              Fill: =RGBA(0, 0, 0, 0)
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Normal
+                              Height: =szTouchTarget
+                              HoverColor: =clrTextInverse
+                              HoverFill: =RGBA(255, 255, 255, 0.08)
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locDrawerOpen: false });
+                                Set(gblSignedIn, false);
+                                Set(gblRole, "");
+                                Set(gblUserId, "");
+                                Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
+                                Set(gblLineName, "");
+                                Set(gblShiftName, "");
+                                Set(gblUnreadCount, 0);
+                                Navigate(ScrLogin, ScreenTransition.None)
+                              PaddingLeft: =0
+                              PressedColor: =clrTextInverse
+                              PressedFill: =RGBA(255, 255, 255, 0.14)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Đăng xuất"
+            - recQmDashDrawerShade:
+                Control: Rectangle
+                Properties:
+                  AccessibleLabel: ="Đóng menu"
+                  Fill: =clrOverlay
+                  FillPortions: =1
+                  LayoutMinWidth: =0
+                  OnSelect: |-
+                    =UpdateContext({ locDrawerOpen: false })
+                  Visible: =App.Width < 900
+      - conQmDashProfileOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            Fill: =clrOverlay
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Center
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutJustifyContent: =LayoutJustifyContent.Center
+            PaddingLeft: =spc16
+            PaddingRight: =spc16
+            Visible: =locProfileOpen
+            Width: =Parent.Width
+          Children:
+            - conQmDashProfileDialog:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrSurface
+                  FillPortions: =0
+                  Height: =Min(Parent.Height - 2 * spc24, 600)
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc12
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  PaddingBottom: =spc20
+                  PaddingLeft: =spc20
+                  PaddingRight: =spc20
+                  PaddingTop: =spc20
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 2 * spc16, 520)
+                Children:
+                  - lblQmDashProfileTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Thông tin cá nhân"
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Bold
+                        Height: =26
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntH3
+                        Text: ="Thông tin cá nhân"
+                        Wrap: =false
+                  - conQmDashProfileIdentity:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =52
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - avtQmDashProfile:
+                            Control: Avatar
+                            Properties:
+                              AccessibleLabel: =gblCurrentUser.bvnv2_fullname
+                              Appearance: ='Avatar.Appearance'.Colorful
+                              Height: =48
+                              Name: =gblCurrentUser.bvnv2_fullname
+                              Shape: ='Avatar.Shape'.Circular
+                              Width: =48
+                        - lblQmDashProfileName:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Tên, mã nhân viên và vai trò"
+                              Color: =clrTextPrimary
+                              FillPortions: =1
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =48
+                              LayoutMinWidth: =0
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntBodyLarge
+                              Text: |-
+                                =gblCurrentUser.bvnv2_fullname & Char(10)
+                                & gblCurrentUser.bvnv2_employeecode & " · " & RoleLabel(gblRole)
+                  - lblQmDashProfileInfo:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Thông tin liên hệ và phân công"
+                        AutoHeight: =true
+                        Color: =clrTextSecondary
+                        Font: =Font.'Segoe UI'
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBody
+                        Text: |-
+                          ="Email thông báo: " & Coalesce(gblCurrentUser.bvnv2_email, "—") & Char(10)
+                          & "Line: " & gblLineName & Char(10)
+                          & "Shift: " & gblShiftName & Char(10)
+                          & "Supervisor phụ trách: " & Coalesce(gblCurrentUser.bvnv2_SupervisorId.bvnv2_fullname, "—") & Char(10)
+                          & "Trạng thái: " & If(gblCurrentUser.statecode = 'Status (User Profiles)'.Active, "Hoạt động", "Đã khóa")
+                  - lblQmDashProfilePwdTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Đổi mật khẩu nội bộ"
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =22
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBodyLarge
+                        Text: ="Đổi mật khẩu nội bộ"
+                        Wrap: =false
+                  - txtQmDashProfilePwdCur:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Mật khẩu hiện tại"
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        Placeholder: ="Mật khẩu hiện tại *"
+                        Size: =fntBody
+                        Type: =TextInputType.Password
+                  - txtQmDashProfilePwdNew:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Mật khẩu mới"
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        Placeholder: ="Mật khẩu mới * (tối thiểu 6 ký tự)"
+                        Size: =fntBody
+                        Type: =TextInputType.Password
+                  - txtQmDashProfilePwdConfirm:
+                      Control: ModernTextInput
+                      Properties:
+                        AccessibleLabel: ="Xác nhận mật khẩu mới"
+                        Appearance: =Appearance.Outline
+                        Color: =clrTextPrimary
+                        Font: =Font.'Segoe UI'
+                        Height: =szInput
+                        Placeholder: ="Xác nhận mật khẩu mới *"
+                        Size: =fntBody
+                        Type: =TextInputType.Password
+                  - lblQmDashProfileMsg:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Thông báo kết quả đổi mật khẩu"
+                        AutoHeight: =true
+                        Color: =If(StartsWith(locProfileMsg, "Đã"), clrSuccessText, clrDangerText)
+                        Font: =Font.'Segoe UI'
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntBody
+                        Text: =locProfileMsg
+                        Visible: =locProfileMsg <> ""
+                  - conQmDashProfileActions:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        FillPortions: =0
+                        Height: =szTouchTarget
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutJustifyContent: =LayoutJustifyContent.End
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - btnQmDashProfileClose:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Đóng thông tin cá nhân"
+                              Appearance: =ButtonAppearance.Secondary
+                              Color: =clrTextPrimary
+                              Font: =Font.'Segoe UI'
+                              Height: =szTouchTarget
+                              OnSelect: |-
+                                =UpdateContext({ locProfileOpen: false, locProfileMsg: "" })
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Đóng"
+                        - btnQmDashProfileUpdate:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Cập nhật mật khẩu"
+                              BasePaletteColor: =clrNavy800
+                              Color: =clrTextInverse
+                              Font: =Font.'Segoe UI'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =168
+                              OnSelect: |-
+                                =If(
+                                  txtQmDashProfilePwdNew.Text <> txtQmDashProfilePwdConfirm.Text,
+                                  UpdateContext({ locProfileMsg: "Xác nhận mật khẩu mới không khớp." }),
+                                  IsBlank(gblCurrentUser.bvnv2_userprofileid),
+                                  UpdateContext({ locProfileMsg: "Phiên đăng nhập không hợp lệ." }),
+                                  txtQmDashProfilePwdCur.Text <> gblCurrentUser.bvnv2_password,
+                                  UpdateContext({ locProfileMsg: "Mật khẩu hiện tại không đúng." }),
+                                  Len(txtQmDashProfilePwdNew.Text) < 6,
+                                  UpdateContext({ locProfileMsg: "Mật khẩu mới phải có ít nhất 6 ký tự." }),
+                                  Patch('User Profiles', gblCurrentUser, { bvnv2_password: txtQmDashProfilePwdNew.Text });
+                                  Set(gblCurrentUser, LookUp('User Profiles', bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid));
+                                  UpdateContext({ locProfileMsg: "Đã đổi mật khẩu. Lần đăng nhập sau hãy dùng mật khẩu mới." })
+                                )
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntBody
+                              Text: ="Cập nhật mật khẩu"

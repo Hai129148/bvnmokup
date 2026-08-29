@@ -1,0 +1,16 @@
+EditorState:
+  ScreensOrder:
+    - ScrLogin
+    - ScrDashboard
+    - ScrQmDashboard
+    - ScrNew
+    - ScrInspection
+    - ScrQaQueue
+    - ScrQaInspection
+    - ScrNg
+    - ScrApproval
+    - ScrNotifications
+    - ScrHistory
+    - ScrReports
+    - ScrTemplates
+    - ScrAdmin
