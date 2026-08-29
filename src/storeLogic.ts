@@ -144,9 +144,6 @@ export function removeUnsubmittedEvidence(
     inactiveEvidence: [],
     signedBy: undefined,
     signedAt: undefined,
-    operatorSignatureData: undefined,
-    qaSignatureData: undefined,
-    supervisorSignatureData: undefined,
     supervisorSignedAt: undefined,
   };
 }

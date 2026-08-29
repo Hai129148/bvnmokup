@@ -19,6 +19,11 @@ import {
   inspectionUniqueKey,
   tryReserveInspectionKey,
 } from "./domain";
+import {
+  MAX_PHOTOS_PER_POINT,
+  MIN_PHOTOS_PER_POINT,
+  normalizeConfig,
+} from "./store";
 
 describe("nhắc việc và phạm vi bản nháp", () => {
   const now = new Date("2026-08-25T12:00:00.000Z");
@@ -105,7 +110,7 @@ describe("nhắc việc và phạm vi bản nháp", () => {
       overallPhotos: ["overview.jpg"],
     });
     draft.results[0].photos = ["point.jpg"];
-    draft.operatorSignatureData = "data:image/png;base64,draft-signature";
+    draft.signedBy = "OP001";
     const cancelled = cancelDraftRecord(
       draft,
       "OP001",
@@ -120,11 +125,12 @@ describe("nhắc việc và phạm vi bản nháp", () => {
     });
     expect(cancelled.overallPhotos).toEqual([]);
     expect(cancelled.results[0].photos).toEqual([]);
-    expect(cancelled.operatorSignatureData).toBeUndefined();
+    expect(cancelled.signedBy).toBeUndefined();
     expect(
       getOperatorOrderProgress(
         [cancelled],
         cancelled.poNumber,
+        cancelled.partId,
         cancelled.poQuantity,
       ).reserved,
     ).toBe(0);
@@ -244,8 +250,28 @@ describe("nhắc việc và phạm vi bản nháp", () => {
       getOperatorOrderProgress(
         [voided],
         voided.poNumber,
+        voided.partId,
         voided.poQuantity,
       ).reserved,
     ).toBe(0);
+  });
+});
+
+describe("cấu hình ảnh theo BRD v0.3", () => {
+  it("giữ số ảnh mỗi điểm trong khoảng Admin được phép", () => {
+    expect(normalizeConfig({ maxPhotos: 0 }).maxPhotos).toBe(
+      MIN_PHOTOS_PER_POINT,
+    );
+    expect(normalizeConfig({ maxPhotos: 99 }).maxPhotos).toBe(
+      MAX_PHOTOS_PER_POINT,
+    );
+    expect(normalizeConfig({}).maxPhotos).toBe(3);
+  });
+
+  it("không còn ràng buộc ảnh riêng cho điểm 16", () => {
+    const point16 = checklistItems.filter((item) => item.no === 16);
+
+    expect(point16.length).toBeGreaterThan(0);
+    expect(point16.every((item) => item.photoRequired === false)).toBe(true);
   });
 });

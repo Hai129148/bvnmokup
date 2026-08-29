@@ -80,7 +80,6 @@ describe("ánh xạ Dataverse", () => {
       productType: "Motor",
       linkedId: "OP-002",
       isSampled: true,
-      qaSignatureData: "data:image/png;base64,QA-SIGNATURE",
     });
     const snapshot = toDataverseSnapshot({
       inspections: [qa],
@@ -94,9 +93,6 @@ describe("ánh xạ Dataverse", () => {
     expect(hydrated.poQuantity).toBe(80);
     expect(hydrated.linkedId).toBe("OP-002");
     expect(hydrated.isSampled).toBe(true);
-    expect(hydrated.qaSignatureData).toBe(
-      "data:image/png;base64,QA-SIGNATURE",
-    );
   });
 
   it("lưu và hydrate ảnh tổng quan sản phẩm tách khỏi ảnh từng điểm", () => {
@@ -263,12 +259,11 @@ describe("ánh xạ Dataverse", () => {
     ).toBe("MatchedFail");
   });
 
-  it("giữ snapshot Supervisor và chữ ký xác nhận khi hydrate", () => {
+  it("giữ danh tính và thời điểm xác nhận Supervisor, không sinh tệp chữ ký", () => {
     const qa = makeInspection("GB-SIGN-001", "QA", {
       status: "ShipmentOK",
       approverId: "SUP001",
       supervisorSignedAt: "2026-08-24T08:05:00.000Z",
-      supervisorSignatureData: "data:image/png;base64,SIGNATURE",
     });
     const snapshot = toDataverseSnapshot({
       inspections: [qa],
@@ -277,14 +272,15 @@ describe("ánh xạ Dataverse", () => {
       users,
       config,
     });
+    // BRD v0.3 (FR-08): xác nhận là nút bấm, không tạo bằng chứng ảnh chữ ký.
     expect(
-      snapshot.lib_Evidence.some(
-        (item) => item.EvidenceType === "SignatureSupervisor",
+      snapshot.lib_Evidence.some((item) =>
+        item.EvidenceType.startsWith("Signature"),
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(inspectionsFromDataverse(snapshot)[0]).toMatchObject({
       approverId: "SUP001",
-      supervisorSignatureData: "data:image/png;base64,SIGNATURE",
+      supervisorSignedAt: "2026-08-24T08:05:00.000Z",
     });
   });
 

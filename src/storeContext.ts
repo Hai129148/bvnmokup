@@ -70,11 +70,11 @@ export interface StoreValue {
     kind: "Operator" | "QA",
     inspectorId: string,
   ) => Inspection | null;
-  signSupervisor: (
-    inspectionId: string,
-    signerId: string,
-    signatureData: string,
-  ) => string | null;
+  /**
+   * BRD v0.3 (FR-08, FR-15): Supervisor xác nhận bằng nút bấm trong ứng dụng.
+   * Bằng chứng là danh tính người xác nhận và mốc thời gian, không phải ảnh chữ ký.
+   */
+  signSupervisor: (inspectionId: string, signerId: string) => string | null;
   transferPendingApproval: (
     inspectionId: string,
     newSupervisorId: string,

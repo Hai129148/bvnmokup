@@ -17,7 +17,7 @@ const baseChecklistItemRecords: ChecklistItem[] = [
   { id: 'ITEM-13-V12', templateId: 'TPL-16P-V12', no: 13, code: 'ACC-13', nameVi: 'Phụ kiện kèm theo', nameEn: 'Accessories', photoRequired: false },
   { id: 'ITEM-14-V12', templateId: 'TPL-16P-V12', no: 14, code: 'PKG-14', nameVi: 'Đóng gói bảo vệ', nameEn: 'Protective packaging', photoRequired: false },
   { id: 'ITEM-15-V12', templateId: 'TPL-16P-V12', no: 15, code: 'DOC-15', nameVi: 'Tài liệu và CO/CQ', nameEn: 'Documents & certificates', photoRequired: false },
-  { id: 'ITEM-16-V12', templateId: 'TPL-16P-V12', no: 16, code: 'LBL-16', nameVi: 'Tem nhãn và đóng dấu', nameEn: 'Stamp & label', photoRequired: true },
+  { id: 'ITEM-16-V12', templateId: 'TPL-16P-V12', no: 16, code: 'LBL-16', nameVi: 'Tem nhãn và đóng dấu', nameEn: 'Stamp & label', photoRequired: false },
 ]
 const baseChecklistItems: Omit<ChecklistItem, 'id' | 'templateId'>[] =
   baseChecklistItemRecords.map(({ id: _id, templateId: _templateId, ...item }) => item)
@@ -120,7 +120,6 @@ function partialResults(completedCount: number): ItemResult[] {
   )
 }
 
-const demoSignature = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL4WQAAAABJRU5ErkJggg=='
 const at = (day: number, time: string) =>
   `2026-08-${String(day).padStart(2, '0')}T${time}:00.000Z`
 const productData: Record<ProductType, Pick<Inspection, 'partId' | 'partDescription' | 'templateId'>> = {
@@ -163,7 +162,6 @@ const qaRecord = (
     ...productData[productType],
     operatorId: 'OP001',
     qaId: 'QA001',
-    qaSignatureData: overrides.signedAt ? demoSignature : undefined,
     linkedId,
     approverId: 'SUPQA001',
     line: productType === 'Motor' ? 'L04' : 'L03',
@@ -177,34 +175,34 @@ const opDraft = operatorRecord('OP-DEMO-DRAFT', 'OP-2026-0101', 'GBX-260824-101'
   poNumber: 'PO-GB-2026-301', poQuantity: 8, status: 'Draft', results: partialResults(6), createdAt: at(24, '00:15'), updatedAt: at(24, '00:45'),
 })
 const opWaitingQa = operatorRecord('OP-DEMO-WAIT-QA', 'OP-2026-0102', 'MTR-260824-102', 'Motor', {
-  poNumber: 'PO-MTR-2026-302', poQuantity: 100, status: 'Submitted', results: completedResults(), signedBy: 'OP001', signedAt: at(24, '01:20'), operatorSignatureData: demoSignature, createdAt: at(24, '00:50'), updatedAt: at(24, '01:20'),
+  poNumber: 'PO-MTR-2026-302', poQuantity: 100, status: 'Submitted', results: completedResults(), signedBy: 'OP001', signedAt: at(24, '01:20'), createdAt: at(24, '00:50'), updatedAt: at(24, '01:20'),
 })
 const opForQaDraft = operatorRecord('OP-DEMO-QA-DRAFT', 'OP-2026-0103', 'MTR-260824-103', 'Motor', {
-  poNumber: 'PO-MTR-2026-303', poQuantity: 50, status: 'Submitted', results: completedResults(), signedBy: 'OP001', signedAt: at(24, '02:10'), operatorSignatureData: demoSignature, createdAt: at(24, '01:40'), updatedAt: at(24, '02:10'),
+  poNumber: 'PO-MTR-2026-303', poQuantity: 50, status: 'Submitted', results: completedResults(), signedBy: 'OP001', signedAt: at(24, '02:10'), createdAt: at(24, '01:40'), updatedAt: at(24, '02:10'),
 })
 const qaDraft = qaRecord('QA-DEMO-DRAFT', 'QA-2026-0061', opForQaDraft.serial, 'Motor', opForQaDraft.id, {
   poNumber: opForQaDraft.poNumber, poQuantity: opForQaDraft.poQuantity, status: 'Draft', results: partialResults(4), createdAt: at(24, '02:30'), updatedAt: at(24, '02:50'),
 })
 const opPending = operatorRecord('OP-DEMO-PENDING', 'OP-2026-0104', 'GBX-260823-104', 'GearBox', {
-  poNumber: 'PO-GB-2026-304', poQuantity: 2, status: 'PendingSupervisorConfirmation', results: completedResults(), signedBy: 'OP001', signedAt: at(23, '07:10'), operatorSignatureData: demoSignature, createdAt: at(23, '06:30'), updatedAt: at(23, '08:00'),
+  poNumber: 'PO-GB-2026-304', poQuantity: 2, status: 'PendingSupervisorConfirmation', results: completedResults(), signedBy: 'OP001', signedAt: at(23, '07:10'), createdAt: at(23, '06:30'), updatedAt: at(23, '08:00'),
 })
 const qaPending = qaRecord('QA-DEMO-PENDING', 'QA-2026-0062', opPending.serial, 'GearBox', opPending.id, {
   poNumber: opPending.poNumber, poQuantity: opPending.poQuantity, status: 'PendingSupervisorConfirmation', results: completedResults(), signedBy: 'QA001', signedAt: at(23, '08:00'), createdAt: at(23, '07:30'), updatedAt: at(23, '08:00'),
 })
-const opAwaitingSignature = operatorRecord('OP-DEMO-AWAIT-SIGN', 'OP-2026-0105', 'MTR-260822-105', 'Motor', {
-  poNumber: 'PO-MTR-2026-305', poQuantity: 40, status: 'PendingSupervisorConfirmation', results: completedResults([11]), signedBy: 'OP001', signedAt: at(22, '05:30'), operatorSignatureData: demoSignature, createdAt: at(22, '05:00'), updatedAt: at(22, '07:20'),
+const opAwaitingConfirm = operatorRecord('OP-DEMO-AWAIT-SIGN', 'OP-2026-0105', 'MTR-260822-105', 'Motor', {
+  poNumber: 'PO-MTR-2026-305', poQuantity: 40, status: 'PendingSupervisorConfirmation', results: completedResults([11]), signedBy: 'OP001', signedAt: at(22, '05:30'), createdAt: at(22, '05:00'), updatedAt: at(22, '07:20'),
 })
-const qaAwaitingSignature = qaRecord('QA-DEMO-AWAIT-SIGN', 'QA-2026-0063', opAwaitingSignature.serial, 'Motor', opAwaitingSignature.id, {
-  poNumber: opAwaitingSignature.poNumber, poQuantity: opAwaitingSignature.poQuantity, status: 'PendingSupervisorConfirmation', results: completedResults([11]), signedBy: 'QA001', signedAt: at(22, '06:30'), createdAt: at(22, '06:00'), updatedAt: at(22, '07:20'),
+const qaAwaitingConfirm = qaRecord('QA-DEMO-AWAIT-SIGN', 'QA-2026-0063', opAwaitingConfirm.serial, 'Motor', opAwaitingConfirm.id, {
+  poNumber: opAwaitingConfirm.poNumber, poQuantity: opAwaitingConfirm.poQuantity, status: 'PendingSupervisorConfirmation', results: completedResults([11]), signedBy: 'QA001', signedAt: at(22, '06:30'), createdAt: at(22, '06:00'), updatedAt: at(22, '07:20'),
 })
 const opNg = operatorRecord('OP-DEMO-NG', 'OP-2026-0106', 'GMT-260821-106', 'GearMotor', {
-  poNumber: 'PO-GMT-2026-306', poQuantity: 5, status: 'CrossCheckFailed', results: completedResults(), signedBy: 'OP001', signedAt: at(21, '08:00'), operatorSignatureData: demoSignature, supervisorSignatureData: demoSignature, supervisorSignedAt: at(21, '09:05'), createdAt: at(21, '07:20'), updatedAt: at(21, '09:10'),
+  poNumber: 'PO-GMT-2026-306', poQuantity: 5, status: 'CrossCheckFailed', results: completedResults(), signedBy: 'OP001', signedAt: at(21, '08:00'), supervisorSignedAt: at(21, '09:05'), createdAt: at(21, '07:20'), updatedAt: at(21, '09:10'),
 })
 const qaNg = qaRecord('QA-DEMO-NG', 'QA-2026-0064', opNg.serial, 'GearMotor', opNg.id, {
-  poNumber: opNg.poNumber, poQuantity: opNg.poQuantity, status: 'CrossCheckFailed', results: completedResults([5, 8]), signedBy: 'QA001', signedAt: at(21, '09:00'), supervisorSignatureData: demoSignature, supervisorSignedAt: at(21, '09:10'), createdAt: at(21, '08:20'), updatedAt: at(21, '09:10'),
+  poNumber: opNg.poNumber, poQuantity: opNg.poQuantity, status: 'CrossCheckFailed', results: completedResults([5, 8]), signedBy: 'QA001', signedAt: at(21, '09:00'), supervisorSignedAt: at(21, '09:10'), createdAt: at(21, '08:20'), updatedAt: at(21, '09:10'),
 })
 const opPartiallyConfirmed = operatorRecord('OP-DEMO-PARTIAL-CONFIRM', 'OP-2026-0107', 'MTR-260820-107', 'Motor', {
-  poNumber: 'PO-MTR-2026-307', poQuantity: 60, status: 'PendingSupervisorConfirmation', results: completedResults(), signedBy: 'OP001', signedAt: at(20, '03:30'), operatorSignatureData: demoSignature, supervisorSignatureData: demoSignature, supervisorSignedAt: at(20, '05:20'), createdAt: at(20, '03:00'), updatedAt: at(20, '05:20'),
+  poNumber: 'PO-MTR-2026-307', poQuantity: 60, status: 'PendingSupervisorConfirmation', results: completedResults(), signedBy: 'OP001', signedAt: at(20, '03:30'), supervisorSignedAt: at(20, '05:20'), createdAt: at(20, '03:00'), updatedAt: at(20, '05:20'),
 })
 const qaWaitingSupervisor = qaRecord('QA-DEMO-WAIT-SUPERVISOR', 'QA-2026-0065', opPartiallyConfirmed.serial, 'Motor', opPartiallyConfirmed.id, {
   poNumber: opPartiallyConfirmed.poNumber, poQuantity: opPartiallyConfirmed.poQuantity, status: 'PendingSupervisorConfirmation', results: completedResults(), signedBy: 'QA001', signedAt: at(20, '04:30'), createdAt: at(20, '04:00'), updatedAt: at(20, '05:20'),
@@ -212,28 +210,38 @@ const qaWaitingSupervisor = qaRecord('QA-DEMO-WAIT-SUPERVISOR', 'QA-2026-0065', 
 // Vòng R1 của PO-GB-2026-308: Operator Pass còn QA ghi nhận Fail tại điểm 11.
 // Hai Supervisor đều đã ký nên NG được mở ra để tái kiểm.
 const opShippedR1 = operatorRecord('OP-DEMO-SHIPPED-R1', 'OP-2026-0100', 'GBX-260819-108', 'GearBox', {
-  poNumber: 'PO-GB-2026-308', poQuantity: 3, status: 'CrossCheckFailed', results: completedResults(), signedBy: 'OP001', signedAt: at(18, '02:00'), operatorSignatureData: demoSignature, supervisorSignatureData: demoSignature, supervisorSignedAt: at(18, '04:00'), createdAt: at(18, '01:10'), updatedAt: at(18, '04:10'),
+  poNumber: 'PO-GB-2026-308', poQuantity: 3, status: 'CrossCheckFailed', results: completedResults(), signedBy: 'OP001', signedAt: at(18, '02:00'), supervisorSignedAt: at(18, '04:00'), createdAt: at(18, '01:10'), updatedAt: at(18, '04:10'),
 })
 const qaShippedR1 = qaRecord('QA-DEMO-SHIPPED-R1', 'QA-2026-0060', opShippedR1.serial, 'GearBox', opShippedR1.id, {
-  poNumber: opShippedR1.poNumber, poQuantity: opShippedR1.poQuantity, status: 'CrossCheckFailed', results: completedResults([11]), signedBy: 'QA001', signedAt: at(18, '03:00'), supervisorSignatureData: demoSignature, supervisorSignedAt: at(18, '04:10'), createdAt: at(18, '02:20'), updatedAt: at(18, '04:10'),
+  poNumber: opShippedR1.poNumber, poQuantity: opShippedR1.poQuantity, status: 'CrossCheckFailed', results: completedResults([11]), signedBy: 'QA001', signedAt: at(18, '03:00'), supervisorSignedAt: at(18, '04:10'), createdAt: at(18, '02:20'), updatedAt: at(18, '04:10'),
 })
 // Vòng R2 sau sửa chữa: kiểm lại toàn bộ điểm, hai bên đồng nhất và toàn Pass,
 // hai Supervisor ký lại nên NG đóng và sản phẩm đạt Shipment OK.
 const opShipped = operatorRecord('OP-DEMO-SHIPPED', 'OP-2026-0108', opShippedR1.serial, 'GearBox', {
-  poNumber: opShippedR1.poNumber, poQuantity: opShippedR1.poQuantity, round: 2, reinspectionOf: opShippedR1.id, status: 'ShipmentOK', results: completedResults(), signedBy: 'OP001', signedAt: at(19, '02:00'), operatorSignatureData: demoSignature, supervisorSignatureData: demoSignature, supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '01:20'), updatedAt: at(19, '04:20'),
+  poNumber: opShippedR1.poNumber, poQuantity: opShippedR1.poQuantity, round: 2, reinspectionOf: opShippedR1.id, status: 'ShipmentOK', results: completedResults(), signedBy: 'OP001', signedAt: at(19, '02:00'), supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '01:20'), updatedAt: at(19, '04:20'),
 })
 const qaShipped = qaRecord('QA-DEMO-SHIPPED', 'QA-2026-0066', opShipped.serial, 'GearBox', opShipped.id, {
-  poNumber: opShipped.poNumber, poQuantity: opShipped.poQuantity, round: 2, reinspectionOf: qaShippedR1.id, status: 'ShipmentOK', results: completedResults(), signedBy: 'QA001', signedAt: at(19, '03:10'), supervisorSignatureData: demoSignature, supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '02:30'), updatedAt: at(19, '04:20'),
+  poNumber: opShipped.poNumber, poQuantity: opShipped.poQuantity, round: 2, reinspectionOf: qaShippedR1.id, status: 'ShipmentOK', results: completedResults(), signedBy: 'QA001', signedAt: at(19, '03:10'), supervisorSignedAt: at(19, '04:20'), createdAt: at(19, '02:30'), updatedAt: at(19, '04:20'),
+})
+
+// BRD v0.3 (FR-10): một Production Order mang hai Part No. Mỗi dòng PO + Part No.
+// có Quantity và chỉ tiêu lấy mẫu QA riêng.
+const opMultiPartLineA = operatorRecord('OP-DEMO-MULTIPART-A', 'OP-2026-0109', 'GBX-260825-201', 'GearBox', {
+  poNumber: 'PO-GB-2026-309', partId: 'GB-120-PL-STD', partDescription: 'Planetary gearbox', poQuantity: 4, status: 'Submitted', results: completedResults(), signedBy: 'OP001', signedAt: at(25, '02:10'), createdAt: at(25, '01:30'), updatedAt: at(25, '02:10'),
+})
+const opMultiPartLineB = operatorRecord('OP-DEMO-MULTIPART-B', 'OP-2026-0110', 'GBX-260825-202', 'GearBox', {
+  poNumber: 'PO-GB-2026-309', partId: 'GB-140-PL-HD', partDescription: 'Planetary gearbox heavy duty', poQuantity: 2, status: 'Draft', results: partialResults(5), createdAt: at(25, '03:00'), updatedAt: at(25, '03:20'),
 })
 
 export const seedInspections: Inspection[] = [
   opDraft, opWaitingQa, opForQaDraft, qaDraft, opPending, qaPending,
-  opAwaitingSignature, qaAwaitingSignature, opNg, qaNg,
+  opAwaitingConfirm, qaAwaitingConfirm, opNg, qaNg,
   opPartiallyConfirmed, qaWaitingSupervisor,
   opShippedR1, qaShippedR1, opShipped, qaShipped,
+  opMultiPartLineA, opMultiPartLineB,
 ]
 export const seedNgCases: NgCase[] = [
   { id: 'NG-2026-0021', poNumber: opNg.poNumber, serial: opNg.serial, inspectionId: qaNg.id, operatorInspectionId: opNg.id, qaInspectionId: qaNg.id, round: 1, reason: 'Both', itemNos: [5, 8], description: buildNgDescription(opNg, qaNg, checklistItems), status: 'Open', comparisonOutcome: 'MismatchAndFail', ownerId: 'SUP001', createdAt: at(21, '09:10') },
-  { id: 'NG-2026-0020', poNumber: opAwaitingSignature.poNumber, serial: opAwaitingSignature.serial, inspectionId: qaAwaitingSignature.id, operatorInspectionId: opAwaitingSignature.id, qaInspectionId: qaAwaitingSignature.id, round: 1, reason: 'Fail', itemNos: [11], description: buildNgDescription(opAwaitingSignature, qaAwaitingSignature, checklistItems), status: 'PendingSignatures', comparisonOutcome: 'ProductFail', ownerId: 'SUP001', createdAt: at(22, '07:20') },
+  { id: 'NG-2026-0020', poNumber: opAwaitingConfirm.poNumber, serial: opAwaitingConfirm.serial, inspectionId: qaAwaitingConfirm.id, operatorInspectionId: opAwaitingConfirm.id, qaInspectionId: qaAwaitingConfirm.id, round: 1, reason: 'Fail', itemNos: [11], description: buildNgDescription(opAwaitingConfirm, qaAwaitingConfirm, checklistItems), status: 'PendingSignatures', comparisonOutcome: 'ProductFail', ownerId: 'SUP001', createdAt: at(22, '07:20') },
   { id: 'NG-2026-0018', poNumber: opShippedR1.poNumber, serial: opShippedR1.serial, inspectionId: qaShippedR1.id, operatorInspectionId: opShippedR1.id, qaInspectionId: qaShippedR1.id, round: 1, reason: 'Both', comparisonOutcome: 'MismatchAndFail', itemNos: [11], description: buildNgDescription(opShippedR1, qaShippedR1, checklistItems), status: 'Resolved', ownerId: 'SUP001', createdAt: at(18, '04:10'), resolvedAt: at(19, '04:20'), resolvedRound: 2, resolutionOperatorInspectionId: opShipped.id, resolutionQaInspectionId: qaShipped.id },
 ]

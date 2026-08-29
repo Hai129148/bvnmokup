@@ -1393,11 +1393,11 @@ td small {
   background: var(--clr-border-subtle);
   color: var(--clr-text-secondary);
 }
-.supervisor-signature-status.waiting {
+.supervisor-confirm-status.waiting {
   background: var(--clr-warning-bg);
   color: var(--clr-warning-text);
 }
-.supervisor-signature-status.signed {
+.supervisor-confirm-status.signed {
   background: var(--clr-success-bg);
   color: var(--clr-success-text);
 }
@@ -2225,14 +2225,6 @@ td small {
 .locked-note small {
   margin-top: var(--spc-4);
 }
-.signature-preview {
-  display: block;
-  width: 100%;
-  max-height: 90px;
-  margin-top: var(--spc-8);
-  border-top: 1px solid var(--clr-success-border);
-  object-fit: contain;
-}
 .filterbar {
   min-height: 70px;
   padding: var(--spc-12) var(--spc-16);
@@ -2605,48 +2597,26 @@ td small {
   gap: var(--spc-8);
   margin-top: var(--spc-20);
 }
-.signature-identity {
+.confirm-identity {
   margin: var(--spc-20) 0 var(--spc-12);
   padding: var(--spc-12) var(--spc-12);
   border-radius: var(--rad-md);
   background: var(--clr-navy-50);
   font-size: var(--fnt-label);
 }
-.signature-identity span,
-.signature-identity b,
-.signature-identity small {
+.confirm-identity span,
+.confirm-identity b,
+.confirm-identity small {
   display: block;
 }
-.signature-identity span,
-.signature-identity small {
+.confirm-identity span,
+.confirm-identity small {
   color: var(--clr-text-muted);
 }
-.signature-identity b {
+.confirm-identity b {
   margin: var(--spc-4) 0;
   color: var(--clr-navy-900);
   font-size: var(--fnt-body);
-}
-.signature-pad {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--clr-navy-300);
-  border-radius: var(--rad-md);
-  background: repeating-linear-gradient(0deg, var(--clr-surface) 0 31px, var(--clr-surface-alt) 32px);
-}
-.signature-pad canvas {
-  display: block;
-  width: 100%;
-  height: 190px;
-  touch-action: none;
-  cursor: crosshair;
-}
-.signature-pad > span {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-  color: var(--clr-text-faint);
-  font-size: var(--fnt-micro);
-  pointer-events: none;
 }
 .approval-layout {
   display: grid;
@@ -2766,46 +2736,31 @@ td small {
 .supervisor-result-columns.single {
   grid-template-columns: 1fr;
 }
-.supervisor-inspector-signature {
-  margin: var(--spc-16) 0;
-  border: 1px solid var(--clr-border);
-  border-left: 4px solid var(--clr-navy-700);
-  background: var(--clr-navy-50);
-}
-.supervisor-inspector-signature summary {
+.inspector-confirmation {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--spc-16);
+  margin: var(--spc-16) 0;
   padding: var(--spc-12) var(--spc-16);
-  cursor: pointer;
-  list-style: none;
+  border: 1px solid var(--clr-border);
+  border-left: 4px solid var(--clr-success);
+  background: var(--clr-navy-50);
 }
-.supervisor-inspector-signature summary::-webkit-details-marker {
-  display: none;
-}
-.supervisor-inspector-signature summary em {
-  color: var(--clr-navy-700);
-  font-size: var(--fnt-caption);
-  font-style: normal;
-  font-weight: 750;
-}
-.supervisor-inspector-signature b,
-.supervisor-inspector-signature small {
+.inspector-confirmation b,
+.inspector-confirmation small {
   display: block;
 }
-.supervisor-inspector-signature small {
+.inspector-confirmation small {
   margin-top: var(--spc-4);
   color: var(--clr-text-muted);
   font-size: var(--fnt-micro);
 }
-.supervisor-inspector-signature img {
-  width: 116px;
-  height: var(--sz-touch);
-  margin: 0 var(--spc-16) var(--spc-12);
-  object-fit: contain;
-  border: 1px solid var(--clr-border);
-  background: var(--clr-surface);
+.inspector-confirmation em {
+  color: var(--clr-navy-700);
+  font-size: var(--fnt-caption);
+  font-style: normal;
+  font-weight: 750;
 }
 .supervisor-result-columns > section {
   min-width: 0;
