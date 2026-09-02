@@ -18,6 +18,7 @@ Every document is available as a PDF under `pdf/`, mirroring this folder structu
 | Changing the mockup | `01-technical/08-dev-setup-and-build.md`, then the `03-app-logic/` page for the area you are touching |
 | Auditing the rules | `01-technical/03-domain-rules-reference.md` and `02-business-processes/07-crosscheck-ng-reinspection.md` |
 | Reviewing the BRD, or checking what is not yet built | `06-brd-alignment/02-traceability-matrix.md`, then `06-brd-alignment/03-open-items.md` |
+| Deploying to a customer environment | `05-power-platform/05-deployment-guide.md` |
 
 ## Contents
 
@@ -87,6 +88,7 @@ Extracted from `src/styles.css` and `src/App.tsx`. The visual layer the other fo
 | [02-dataverse-binding.md](05-power-platform/02-dataverse-binding.md) | Logical names, choice integers, alternate keys, and the delegation rules that decide correctness |
 | [03-coding-conventions.md](05-power-platform/03-coding-conventions.md) | The mockup's conventions translated to Power Fx, plug-in and flow equivalents; naming; ALM; review checklist |
 | [04-power-automate-guide.md](05-power-platform/04-power-automate-guide.md) | Flow vs plug-in vs app, the flow inventory, evidence upload, reporting and export, platform limits, migration order |
+| [05-deployment-guide.md](05-power-platform/05-deployment-guide.md) | Moving the BVNTestV2 solution to a customer environment: prep (environment variables, security role), managed export, import, data seeding, verification, ALM |
 
 ### 6. BRD alignment
 

@@ -57,8 +57,13 @@ largest remaining bucket-A build; **(b)** ScrReports chart grid lacks the 4/6/12
 `FillPortions` mapping and ScrApproval's queue does not become the mandated horizontal
 strip below the breakpoint (`03:353-362`, `:452-455`); **(c)** status Badge chips set only
 `FontColor` via `ToneText` — no tone fill/border, and `ToneBorder` is never called;
-mockup's blue `Submitted` chip tone has no `Tone*` counterpart; **(d)** QmDash panel heads
-collapse title+sub into one control via `Char(10)`; **(e)** step-counter copy in
+mockup's blue `Submitted` chip tone has no `Tone*` counterpart — **resolved 2026-08-30**:
+`Badge` dropped for status; pills are `ModernText` with `Fill: =ToneFill()` /
+`Color: =ToneText()`, the tone set gained `info` (blue Submitted / Chờ đối ứng), `done`
+and `muted`, and `StatusTone`/`PairTone`/`SupTone` feed them
+(`04-design-system/02-component-patterns.md` §5); **(d)** QmDash panel heads
+collapse title+sub into one control via `Char(10)` — **resolved 2026-08-30** on
+ScrQmDashboard (two `ModernText`, see `02-screen-audit.md`); **(e)** step-counter copy in
 ScrNew/ScrQaQueue (`BƯỚC 1/3‥3/3`) differs from the mockup's `BƯỚC 1 / BƯỚC 2 / BƯỚC 2/3`
 (`App.tsx:2439/2532/3067`) — the mockup's "BƯỚC 2/3" on step 3 looks like a mockup defect,
 question rather than copy; **(f)** dense sub-640 action buttons never switch to
@@ -80,6 +85,10 @@ question rather than copy; **(f)** dense sub-640 action buttons never switch to
 | 8 | Two-supervisor gate + own-kind-only | `store.tsx:585-592`; `domain.ts:66` `canSupervisorHandleInspection`; `domain.ts:135` `canViewNgCase` | `BVN_OpenNgAfterBothSupervisors.BothSupervisorsSigned` requires both `supervisorsignedat`, **different** approvers, equal outcome ≠ Pending; `ScrApproval` queue filters `bvnv2_ApproverId = me` and `inspectiontype` by role (`ScrApproval:492-493`); `BVN_SignSupervisor` re-validates role-vs-kind server-side | C | Verified | Closed |
 | 9 | Nothing deleted (cancel/void/deactivate) | No destructive delete in `src/` except Draft-only `deleteChecklistVersion` `store.tsx:2319` / `deleteChecklistItem` `store.tsx:2357` (guard `Chỉ được xóa phiên bản Draft.`) | Canvas `Remove('Checklist Templates'/'Checklist Items')` in `ScrTemplates` is gated by the **identical** guard string; inspections only ever `Cancelled`/`Voided`; lines/shifts deactivate via `statecode` | C | Matches the codebase (the prompt's blanket "no delete" yields to `src/` per ground rule 1) | Closed |
 | 10 | Photo rules (Fail⇒note+photo; ≥1 overall; per-point max 1–6 default 3) | `store.tsx:99-121` (`MAX_PHOTOS_PER_POINT = 6`, clamp, default 3); `domain.ts:184` `validateResults` | `BVN_SubmitInspection` enforces Fail-note, Fail-photo, photo-required points, ≥1 synced overview evidence server-side; per-point cap `gblMaxPhotos` in capture UI; Admin clamp was `Min(3,…)` | B | **Fixed this run**: `ScrAdmin` per-point clamp → `Max(1, Min(6, Self.Value))`. Note: canvas caps overall photos at 6 while `store.tsx:122` has no upper bound (minor, stricter) | Closed |
+| 11 | Page head has no surface (design rule, 2026-08-30) | `.page-head` `src/styles.css:916-970` — bare flex row on `--clr-canvas`, no border/fill/radius/shadow; title `fntH2` 24 `clrNavy900` | `con{P}Head`: `BorderStyle.None`, `BorderThickness 0`, `DropShadow.None`, no `Fill`, never inside a card (`02-component-patterns.md` §3 *Page head*) | B | Rule recorded; applied to ScrQmDashboard this run, sweep of the other 12 shell screens pending | Open (sweep) |
+| 12 | Filter bars never clip — height from `FilterBarH()` | `.qm-filterbar` / `.report-filterbar` `src/styles.css:3016`, `:3114` — CSS grid wraps 6→3→2→1 | `App.Formulas` `FilterBarH(cw, n)` + `szFilterCell` 200 on every cell, clear button in its own cell, no `LayoutOverflowY: Scroll` (`02-component-patterns.md` §7) | B | **Fixed this run** on ScrQmDashboard (padding omitted + 280-wide search cell → last row clipped); ScrReports / ScrHistory bars to convert | Open (sweep) |
+| 13 | Every gallery row hovers + clicks | `tbody tr:hover` `src/styles.css:1339-1344`, `--clr-row-hover = --clr-canvas`; `.row-link` `:183-196` | `rec{P}RowHover` transparent `Rectangle` overlay, `HoverFill: =clrRowHover` `RGBA(5,55,130,0.04)`, `TabIndex -1`, `OnSelect: =Select(btn{P}Row…)`; `Selectable: =false` (`02-component-patterns.md` §8 *Row hover and click*) | B | Applied to the QM audit trail this run; the remaining data galleries follow the same overlay | Open (sweep) |
+| 14 | Table columns are constant `FillPortions` with tiered column dropping | `th`/`td` `src/App.tsx:1714-1771` — six fixed columns, `.table-wrap` scrolls horizontally | `FillPortions` / `Width` literal per column, header = row, columns hidden at 1132 / 640 instead of reflowing (`02-component-patterns.md` §8 *Canvas table anatomy*) | B | **Fixed this run**: conditional `FillPortions` rendered QM audit-trail cells at zero width (blank cells); rebuilt with constants | Closed (QM) / Open (sweep) |
 
 ## Other findings recorded this run
 

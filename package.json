@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "preview": "vite preview",
-    "docs:pdf": "node tools/docs/build-docs.mjs"
+    "docs:pdf": "node tools/docs/build-docs.mjs",
+    "screens:capture": "node tools/screens/capture-screens.mjs"
   },
   "dependencies": {
     "@types/react": "latest",

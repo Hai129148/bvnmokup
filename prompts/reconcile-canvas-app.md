@@ -56,7 +56,7 @@ below as you need them.
 | `docs/04-design-system/01-design-tokens.md` | Every colour as `RGBA()`. **Never invent a palette** |
 | `docs/04-design-system/02-component-patterns.md` | Control mapping per UI block |
 | `docs/04-design-system/03-screen-inventory.md` | Per-screen layout, reflow, role variants, control-name prefixes |
-| `docs/04-design-system/04-responsive-rules.md` | **Normative.** §10 is a completion gate — a screen that fails it is not finished |
+| `docs/04-design-system/04-responsive-rules.md` | **Normative.** §11 is a completion gate — a screen that fails it is not finished |
 | `docs/01-technical/03-domain-rules-reference.md` | Every business rule and its exact refusal message. **The acceptance criteria** |
 | `docs/01-technical/02-data-model.md` | Table and column dictionary, keys, choice sets |
 | `docs/01-technical/04-security-and-rbac.md` | Role tables and what each write enforces |
@@ -184,7 +184,7 @@ Later steps depend on earlier ones being verified, so do not reorder:
    `islatest*`. Plug-ins or Custom API, never client-only.
 3. **Named formulas** — design tokens, label maps, and the pure rules from `domain.ts`.
 4. **Screens** — in the order of `03-screen-inventory.md`, one at a time, compiling after
-   each and applying the `04-responsive-rules.md` §10 gate before calling it done.
+   each and applying the `04-responsive-rules.md` §11 gate before calling it done.
 5. **Flows** — notifications, escalation, evidence upload, export.
 6. **Role gating** — menu, reachable routes, landing screen, record-level visibility.
 
@@ -224,7 +224,7 @@ Report the result of each:
 5. Every Vietnamese string in the app matches the codebase byte for byte. Spot-check ten
    against `03-domain-rules-reference.md`.
 6. The ten correctness rules above each have a ledger row with evidence.
-7. `04-responsive-rules.md` §10 passes on every screen you touched.
+7. `04-responsive-rules.md` §11 passes on every screen you touched.
 8. No bucket-F construct was ported; no bucket-D leftover remains.
 9. The ledger has no row without Canvas evidence.
 10. `npm test` still passes in this repo — you should not have touched `src/`; if you did,

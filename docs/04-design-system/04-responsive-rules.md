@@ -201,12 +201,20 @@ specified.
 | Product type cards (3-up) | 3 across | 3 across | 2 across | 1 column |
 | NG cards (2-up) | 2 across | 2 across | 1 column | 1 column |
 | Report grid (12-col) | Panels span 4/6/12 | Span 6/12 | Full width | Full width |
-| Table → Gallery | All columns | Drop tertiary meta | Two-line cell only | Identity + status + action |
+| Table → Gallery | All columns | Hide Line + Người thực hiện | Phiếu (serial as meta) + status + action | same |
 | Checklist row | Buttons 68 wide | 68 | 68 | `FillPortions: =1`, half each |
-| Filter bar | Single row | Wrap to 2 rows | Stacked, full width | Stacked, full width |
+| Filter bar | 6 cells across | 3 across | 2 across | 1 column |
 | Form grid (2-col) | 2 columns | 2 columns | 1 column | 1 column |
 | Modal | `Min(520, Parent.Width - spc32)` | same | same | Near-full width |
 | Buttons | Auto width | Auto | Auto | `Width: =Parent.Width` |
+| Page head | Eyebrow + title + actions in one row | same | Actions wrap under the title | Actions full width, title truncates |
+
+The filter bar's cell counts are what the web grid produces (`src/styles.css:3016`,
+`:4007`, `:4035`, `:5135`); in Canvas they fall out of `LayoutWrap` with a uniform
+`LayoutMinWidth: =szFilterCell`, and the bar's **height always comes from
+`FilterBarH()`** — never from a per-tier row table. See
+[02-component-patterns.md](02-component-patterns.md) §7. The table column tiers switch at
+1132, not at a `ScreenSize` boundary — see §8 of the same document.
 
 ### The approval queue — specified, not merely permitted
 
@@ -247,12 +255,12 @@ then rejected. On a shop floor, one-handed and gloved, icons alone are not ident
 
 | | ExtraLarge ≥1180 | Large 900–1179 | Medium 640–899 | Small <640 |
 | --- | --- | --- | --- | --- |
-| Sidebar | Fixed, always visible | Fixed, always visible | Drawer, off-canvas | Drawer, off-canvas |
+| Sidebar | Fixed, open by default, collapsible | Fixed, open by default, collapsible | Drawer, off-canvas | Drawer, off-canvas |
 | Width | `szSidebar` 232 | `szSidebar` 232 | **280** | **260** |
 | Top edge | `szTopbar` 68 | 68 | 68 | `szTopbarCompact` 60 |
-| Hamburger | Hidden | Hidden | **Visible** | **Visible** |
+| Hamburger | **Visible** (collapses / expands sidebar) | **Visible** (collapses / expands sidebar) | **Visible** (opens / closes drawer) | **Visible** (opens / closes drawer) |
 | Scrim | — | — | Visible when open | Visible when open |
-| Content offset | 232 | 232 | 0 | 0 |
+| Content offset | 232 open / 0 collapsed | 232 open / 0 collapsed | 0 | 0 |
 | Topbar profile block | In topbar | In topbar | **Moves into the drawer** | Moves into the drawer |
 | Topbar context strip | Visible | Visible | Visible | **Hidden** |
 
@@ -270,7 +278,7 @@ Two details from the source that are easy to miss:
 
 ```text
 conXxxTopbar                       ManualLayout, Height: =TopbarH()
-├── btnXxxMenu                     hamburger — Visible only below Large
+├── btnXxxMenu                     hamburger — visible at every tier, toggles varNavOpen
 ├── conXxxBrand
 └── conXxxTopActions               bell, profile (profile hidden below Large)
 
@@ -313,24 +321,24 @@ NavW(): Number =
 ```
 
 ```powerfx
-// btnXxxMenu
-Visible:  =NavIsDrawer()
+// btnXxxMenu — always visible; on desktop it collapses the sidebar, below Large it opens the drawer
+Visible:  =true
 Width:    =szTouch
 Height:   =szTouch
 OnSelect: =Set(varNavOpen, !varNavOpen)
 AccessibleLabel: =If(varNavOpen, "Đóng menu", "Mở menu")
 
-// conXxxSidebar
-Visible: =Not(NavIsDrawer()) || varNavOpen
+// conXxxSidebar — open by default at Large and above (set in OnVisible), closed below
+Visible: =varNavOpen
 Width:   =NavW()
 
 // recXxxScrim
 Visible:  =NavIsDrawer() && varNavOpen
 OnSelect: =Set(varNavOpen, false)
 
-// conXxxMain — no offset once the sidebar is a drawer
-X:     =If(NavIsDrawer(), 0, szSidebar)
-Width: =Min(Parent.Width - If(NavIsDrawer(), 0, szSidebar), 1700)
+// conXxxMain — offset only while a desktop sidebar is open; never for a drawer
+X:     =If(Not(NavIsDrawer()) && varNavOpen, szSidebar, 0)
+Width: =Min(Parent.Width - If(Not(NavIsDrawer()) && varNavOpen, szSidebar, 0), 1700)
 ```
 
 `varNavOpen` is **app-level**, not a context variable: the toggle lives in the topbar and
@@ -340,7 +348,9 @@ the target is the sidebar, and on narrow widths they are separate container subt
 
 1. Tapping the scrim.
 2. Tapping the hamburger again.
-3. **Navigating.** This one is not optional and is the defect most likely to ship.
+3. **Navigating** — in drawer mode only. This one is not optional and is the defect most
+   likely to ship. At Large and above the sidebar is a persistent panel, so navigating must
+   *not* collapse it; guard the reset with `NavIsDrawer()`.
 
 Every screen carries its own copy of the shell, so `Navigate()` lands on a *different*
 drawer control instance. If `varNavOpen` is still `true`, the destination screen opens with
@@ -407,8 +417,12 @@ app-wide, not screen by screen: same items, same order, same widths, same close 
 `Gallery` is a Classic control and positions its template children **absolutely**. A row
 authored at desktop width stays at desktop width at every size.
 
-**Every Gallery template holds exactly one AutoLayout `GroupContainer`, and the row is
-built inside it.** No exceptions.
+**Every Gallery template holds one AutoLayout `GroupContainer`, and the row is built
+inside it.** The only other template children permitted are optional `rec*` primitives
+declared *after* it — the 1 px row divider and the transparent hover overlay of
+[02-component-patterns.md](02-component-patterns.md) §8. Both are full-template
+rectangles sized from `Parent.TemplateWidth` / `Parent.TemplateHeight`, so they reflow
+with the row. Nothing else.
 
 ```yaml
 galHistRows:
@@ -487,14 +501,17 @@ in both orientations at the tablet sizes.
 - [ ] Exactly one scroll container on the screen — no nested scrolling
 - [ ] No `Width` or `Height` is a bare literal except a `sz*` token, icon or avatar
 - [ ] Every horizontal row of 3+ controls has `LayoutWrap` or a `Parent.Size` direction
-- [ ] Every Gallery template has exactly one AutoLayout container as its only child
+- [ ] Every Gallery template has one AutoLayout container, followed only by optional `rec*` primitives (divider, hover overlay)
 - [ ] `TemplateSize` fits the tallest row state, at every tier
+- [ ] Every data gallery row tints on hover (`clrRowHover`) and opens its primary target on click; the overlay is not a tab stop
+- [ ] `FillPortions` on every gallery column is a constant — never an `If()` — and the header row uses the same values
+- [ ] Every filter bar's `Height` is `FilterBarH()` and no cell is clipped at 1280, 1024, 768 or 375
 - [ ] No responsive decision is read from a variable set in `OnVisible`
 - [ ] Every long-text control wraps and has room to grow
 - [ ] Every interactive control is ≥ 44px at every tier
 - [ ] Nothing clips, overlaps, or scrolls horizontally at 375px
 - [ ] No navigation affordance is hidden by reflow — relocated, not removed
-- [ ] The hamburger appears below Large and is hidden at Large and above
+- [ ] The hamburger is visible at every tier: it collapses/expands the sidebar at Large and above and opens/closes the drawer below Large
 - [ ] The drawer is 280 at Medium and 260 at Small — wider than the desktop sidebar, with labels, never an icon rail
 - [ ] The topbar is `szTopbarCompact` 60 below 640, and the drawer and scrim follow it
 - [ ] The scrim starts below the topbar, so the hamburger stays reachable
@@ -521,3 +538,6 @@ in both orientations at the tablet sizes.
 | Drawer labels unreadable one-handed | An icon rail substituted for the full-label drawer — §7 |
 | Signed-in user unidentifiable on tablet | Topbar profile hidden instead of relocated into the drawer |
 | Buttons unusable with gloves | Controls allowed below `szTouch` when compressed |
+| Last filter row clipped or a control cut in half | Container height estimated with a pitch that differs from a cell's `LayoutMinWidth`, or the bar's own padding left out of the formula |
+| A gallery column renders blank at some widths | `FillPortions` driven by an `If()` — a conditional portion renders the cell at zero width |
+| Row does not tint on hover | Overlay declared before the row container (not topmost), or an opaque hover fill blanking the text |

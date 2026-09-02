@@ -88,6 +88,13 @@ type HistoryPreset =
   | "ShipmentOKRecent";
 
 const DRAFT_AUTOSAVE_ERROR_EVENT = "bvn:draft-autosave-error";
+// Below this width the sidebar is an overlay drawer (see styles.css @media
+// (max-width: 900px)); at or above it the sidebar pushes the content.
+const DRAWER_MEDIA_QUERY = "(max-width: 900px)";
+const isDrawerViewport = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(DRAWER_MEDIA_QUERY).matches;
 
 const historyPresetId = (preset: HistoryPreset) => `history-filter:${preset}`;
 
@@ -1066,7 +1073,9 @@ function Shell() {
       () => defaultRouteByRole[currentUser?.role ?? "Operator"],
     ),
     [selectedId, setSelectedId] = useState<string>(),
-    [mobileOpen, setMobileOpen] = useState(false),
+    // Sidebar/drawer state. Desktop (> 900px) starts open (pushes content);
+    // tablet/phone starts closed (overlay drawer). The hamburger toggles both.
+    [navOpen, setNavOpen] = useState(() => !isDrawerViewport()),
     [showNotifications, setShowNotifications] = useState(false),
     [profileOpen, setProfileOpen] = useState(false),
     [draftAutosaveError, setDraftAutosaveError] = useState("");
@@ -1079,6 +1088,14 @@ function Shell() {
     window.addEventListener(DRAFT_AUTOSAVE_ERROR_EVENT, reportAutosaveError);
     return () =>
       window.removeEventListener(DRAFT_AUTOSAVE_ERROR_EVENT, reportAutosaveError);
+  }, []);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(DRAWER_MEDIA_QUERY);
+    const followViewport = (event: MediaQueryListEvent) =>
+      setNavOpen(!event.matches);
+    media.addEventListener("change", followViewport);
+    return () => media.removeEventListener("change", followViewport);
   }, []);
   useEffect(() => {
     if (!currentUser) return;
@@ -1108,7 +1125,7 @@ function Shell() {
       : defaultRouteByRole[currentUser.role];
     setRoute(safeRoute);
     setSelectedId(safeRoute === next ? id : undefined);
-    setMobileOpen(false);
+    if (isDrawerViewport()) setNavOpen(false);
     window.scrollTo(0, 0);
   };
   const content = (() => {
@@ -1146,13 +1163,14 @@ function Shell() {
     go(notification.target, notification.recordId);
   };
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${navOpen ? "nav-open" : "nav-closed"}`}>
       <header className="topbar">
         <button
           className="icon-btn menu-btn"
-          aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen(!mobileOpen)}
+          aria-label={navOpen ? "Đóng menu" : "Mở menu"}
+          aria-expanded={navOpen}
+          aria-controls="app-sidebar"
+          onClick={() => setNavOpen(!navOpen)}
         >
           <Icon name="menu" />
         </button>
@@ -1247,7 +1265,7 @@ function Shell() {
           </div>
         </div>
       </header>
-      <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
+      <aside id="app-sidebar" className={`sidebar ${navOpen ? "open" : ""}`}>
         <div className="user-mobile">
           <UserAvatar user={currentUser} className="top-avatar" />
           <div>
@@ -1273,8 +1291,8 @@ function Shell() {
           </button>
         </div>
       </aside>
-      {mobileOpen && (
-        <div className="drawer-shade" onClick={() => setMobileOpen(false)} />
+      {navOpen && (
+        <div className="drawer-shade" onClick={() => setNavOpen(false)} />
       )}
       <main className="main-content">
         {draftAutosaveError && (

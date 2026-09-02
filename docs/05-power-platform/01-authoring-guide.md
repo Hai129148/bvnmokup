@@ -67,13 +67,13 @@ and nothing else rescues it.
 
 | Role | Size | Weight | Colour |
 | --- | --- | --- | --- |
-| Page title (`h1`) | `fntH1` 32 | Bold | `clrTextPrimary` |
+| Page title (`h1`) | `fntH2` 24 | Bold | `clrNavy900` |
 | Section heading (`h2`) | `fntH2` 24 | Bold | `clrTextPrimary` |
 | Panel heading | `fntH3` 18 | Bold | `clrTextPrimary` |
 | Card title / emphasised body | `fntBodyLg` 15 | Semibold | `clrTextPrimary` |
 | Body | `fntBody` 12 | Normal | `clrTextPrimary` |
 | Field label | `fntLabel` 11 | Semibold | `clrTextSecondary` |
-| Eyebrow / kicker | `fntLabel` 11 | Bold, uppercase | `clrNavy700` |
+| Eyebrow / kicker | `fntLabel` 11 | Semibold, uppercase | `clrTextMuted` |
 | Table header | `fntCaption` 10 | Bold, uppercase | `clrTextTertiary` |
 | Status chip | `fntCaption` 10 | Bold | per ramp |
 | Meta / hint (`small`) | `fntCaption` 10 | Normal | `clrTextMuted` |
@@ -96,6 +96,7 @@ control `spc8`; gap inside a chip `spc4` / `spc8`.
 | Surface | Fill | Border | Radius | Elevation |
 | --- | --- | --- | --- | --- |
 | Page | `clrCanvas` | — | — | — |
+| Page head | — (sits on `clrCanvas`) | none | — | none |
 | Panel / card | `clrSurface` | 1px `clrBorder` | `radMd` 8 | none |
 | Inset / secondary | `clrSurfaceAlt` | — | `radSm` 4 | none |
 | Raised card (product type) | `clrSurface` | 1px `clrBorder` | `radLg` 12 | `DropShadow.Regular` |

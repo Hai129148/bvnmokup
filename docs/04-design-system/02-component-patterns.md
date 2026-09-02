@@ -9,10 +9,11 @@ per-tier behaviour in
 pattern that only works at the width it was authored at is not implemented.
 
 The rule that governs this whole document: **prefer the modern semantic control over an
-assembly of primitives.** `ModernCard`, `Badge`, `Avatar`, `Progress` and `ModernTabList`
+assembly of primitives.** `ModernCard`, `Avatar`, `Progress` and `ModernTabList`
 carry built-in behaviour and visual consistency that a `GroupContainer` + `Label` +
 `Rectangle` stack has to fake. Run `list_controls` and `describe_control` before authoring;
-never guess a property name or an enum name.
+never guess a property name or an enum name. The one exception is `Badge`, whose colours
+cannot be pinned to the token ramp — status pills are `ModernText`; see §5.
 
 ## 1. Shared React primitives
 
@@ -22,9 +23,9 @@ one reusable pattern.
 | Component | `App.tsx` | Renders | Canvas |
 | --- | --- | --- | --- |
 | `Icon` | `:125` | Unicode glyph in `<span class="icon" aria-hidden>` | `ModernText` — see §2 |
-| `StatusChip` | `:155` | `status status-{status}` pill | `Badge` — see §5 |
-| `InspectionWorkflowStatus` | `:160` | Two chips side by side | Two `Badge` in a horizontal `GroupContainer` |
-| `SupervisorConfirmStatus` | `:210` | Confirmed / waiting chip | `Badge` |
+| `StatusChip` | `:167` | `status status-{status}` pill | `ModernText` pill — see §5 |
+| `InspectionWorkflowStatus` | `:172` | Two chips side by side | Two `ModernText` pills in a horizontal `GroupContainer` — see §5 |
+| `SupervisorConfirmStatus` | `:222` | Confirmed / waiting chip | `ModernText` pill |
 | `Empty` | `:220` | `◇` glyph over a message | `GroupContainer` + two `ModernText` |
 | `PageHead` | `:228` | Eyebrow + title + leading + actions | `GroupContainer` — see §3 |
 | `Field` | `:254` | Label / control / hint | `GroupContainer` — see §7 |
@@ -62,7 +63,7 @@ library, no image asset.
 | `admin` | `⚙` | Nav — Quản trị | `Icon.Settings` |
 | `logout` | `↪` | Sign out | `Icon.Logout` |
 | `bell` | `♢` | Notification bell | `Icon.Bell` |
-| `menu` | `☰` | Mobile drawer toggle | `Icon.Hamburger` |
+| `menu` | `☰` | Sidebar / drawer toggle (every tier) | `Icon.Hamburger` |
 | `search` | `⌕` | Search affordance | `Icon.Search` |
 | `back` | `←` | Back navigation | `Icon.Back` |
 | `close` | `×` | Modal close | `Icon.Cancel` |
@@ -91,7 +92,7 @@ out of the tab order.
 ```text
 .app-shell
 ├── .topbar          fixed, height szTopbar (68), fill clrNavy950
-│   ├── .menu-btn    mobile only, below 900px
+│   ├── .menu-btn    always visible — collapses the sidebar (≥900) / opens the drawer (<900)
 │   ├── brand
 │   └── bell + profile button
 ├── .sidebar         fixed, width szSidebar (232), fill clrNavy900
@@ -100,9 +101,11 @@ out of the tab order.
                      max-width 1700
 ```
 
-Below 900px the sidebar becomes a drawer: `.menu-btn` appears, `.sidebar.open` slides in,
-`.drawer-shade` scrims the content, and `.user-mobile` exposes the profile block that
-normally lives in the topbar.
+The hamburger is visible at every width. At 900px and above it collapses or expands the
+fixed sidebar (`.app-shell.nav-closed` drops `.main-content`'s left margin so the content
+reflows; the sidebar starts open). Below 900px the sidebar becomes a drawer: `.sidebar.open`
+slides in, `.drawer-shade` scrims the content, and `.user-mobile` exposes the profile block
+that normally lives in the topbar.
 
 **The drawer is specified in full in
 [04-responsive-rules.md](04-responsive-rules.md) §7** — per-tier widths, the hamburger, the
@@ -127,6 +130,44 @@ content container: `Width: =Min(Parent.Width - szSidebar, 1700)` and centre the 
 **Nav is app-wide and must be identical on every screen** — same destinations, same order,
 no screen injecting an extra item or a screen-specific brand. The per-role item lists are
 in [03-screen-inventory.md](03-screen-inventory.md) §Navigation.
+
+### Page head
+
+Decided 2026-08-30. `.page-head` (`src/styles.css:916-970`) is a bare flex row sitting
+directly on `clrCanvas`: **no background, no border, no radius, no padding, no shadow.**
+`align-items: flex-end`, gap `spc20`, `spc24` below. Inside it:
+
+| Element | Class | Type |
+| --- | --- | --- |
+| Eyebrow | `.page-head small` | `fntCaption` 10, `clrTextMuted`, weight 750, letter-spacing 1px, `spc8` below |
+| Title | `.page-head h1` | `fntH2` **24** — not `fntH1` — `clrNavy900`, weight 750, line-height 1.2 |
+| Leading (optional) | `.page-head-leading .btn` | Ghost text button, `clrNavy700`, transparent border |
+| Actions | `.head-actions` | Flex row, gap `spc12` |
+
+**Canvas.** `con{P}Head` is an AutoLayout **vertical** `GroupContainer` with
+`LayoutGap: =spc8` holding `lbl{P}Eyebrow` and `con{P}HeadRow` (title + head actions,
+`LayoutWrap: =true`). Set the no-surface properties explicitly — an inherited default is
+not a decision:
+
+```yaml
+con{P}Head:
+  Control: GroupContainer
+  Variant: AutoLayout
+  Properties:
+    LayoutDirection: =LayoutDirection.Vertical
+    LayoutGap: =spc8
+    BorderStyle: =BorderStyle.None
+    BorderThickness: =0
+    DropShadow: =DropShadow.None
+    # no Fill — the head sits on clrCanvas
+  Children:
+    - lbl{P}Eyebrow:   # ModernText, fntCaption, clrTextMuted, Semibold, Upper()
+    - con{P}HeadRow:   # AutoLayout horizontal, LayoutWrap: =true — lbl{P}Title + actions
+```
+
+The head **never sits inside a card** — it is not a panel and gets none of §4's border or
+radius. Studio draws a thin design-time outline around whichever container is selected;
+that is not a border. Verify in Play mode, not in the designer.
 
 ## 4. Panels, cards and accent bars
 
@@ -179,12 +220,12 @@ separate 3–4px `Rectangle` positioned on that edge inside the container, or a
 
 ## 5. Status badges
 
-`.status` base (`src/styles.css:1332-1342`): inline-flex, `padding: spc4 spc8`,
+`.status` base (`src/styles.css:1358-1368`): inline-flex, `padding: spc4 spc8`,
 `border-radius: radPill`, `font-size: fntCaption` (10), `font-weight: 800`, default
 `clrSurfaceAlt` on `clrTextTertiary`.
 
 **The class name mirrors the TypeScript enum exactly** — `` className={`status status-${status}`} ``
-at `src/App.tsx:157` works with zero mapping because `.status-Draft`,
+at `src/App.tsx:169` works with zero mapping because `.status-Draft`,
 `.status-CrossCheckFailed` and `.status-PendingSupervisorConfirmation` are spelled in
 PascalCase to match `InspectionStatus`.
 
@@ -203,31 +244,110 @@ Secondary chip families follow the same ramps: `.workflow-pair` (`waiting` = sel
 `confirmed` = borderSubtle), `.supervisor-confirm-status` (`waiting` = warning,
 `signed` = success).
 
-**Canvas: `Badge`.** Note two traps confirmed by the platform, not guessed:
+**Canvas: `ModernText` pills — `Badge` is no longer used for status** (decided
+2026-08-30). `Badge` has no `Fill`; its `BasePaletteColor` goes through Fluent's ramp
+generator, so the background and border it renders cannot be pinned to the token ramp and
+every chip in the app came out with the text colour only (parity ledger finding (c)). A
+pill is one `ModernText`:
 
-- `Badge`'s enum type is `BadgeCanvas.Appearance`, **not** `Badge.Appearance`. Enum names
-  do not follow from control names. Read the `Enum name:` line from `describe_control` and
-  copy it verbatim.
-- `Badge` is the one control where the text properties are `FontColor` and `FontSize`. On
-  every other modern control they are `Color` and `Size`.
-
-Drive the colour from a named formula keyed on the status string rather than a chain of
-nested `If()`:
-
-```powerfx
-StatusBg(s: Text): Color =
-    Switch(s,
-        "Submitted", clrSelected,
-        "CrossCheckFailed", clrDangerBg,
-        "PendingSupervisorConfirmation", clrWarningBg,
-        "ShipmentOK", clrSuccessBg,
-        "Cancelled", clrBorderSubtle,
-        "Voided", clrBorderSubtle,
-        clrSurfaceAlt);
+```yaml
+lbl{P}RowStatus:
+  Control: Text
+  Properties:
+    Text: =PairLabel(ThisItem.Status)
+    Fill: =ToneFill(PairTone(ThisItem.Status))
+    Color: =ToneText(PairTone(ThisItem.Status))
+    RadiusTopLeft: =radPill
+    RadiusTopRight: =radPill
+    RadiusBottomLeft: =radPill
+    RadiusBottomRight: =radPill
+    Size: =fntCaption
+    FontWeight: =FontWeight.Bold
+    Height: =22
+    Width: =PillW(Self.Text)
+    PaddingLeft: =spc8
+    PaddingRight: =spc8
+    Align: =Align.Center
+    VerticalAlign: =VerticalAlign.Middle
+    Wrap: =false
 ```
 
-Pair it with a matching `StatusText()` — never set one without the other, per the 4-part
-ramp rule.
+`PillW(t: Text): Number = Len(t) * 6 + 2 * spc8` — calibrate the 6 once against the
+longest label at `fntCaption` Bold in Segoe UI and leave it. Never set `Fill` without the
+matching `Color`, per the 4-part ramp rule.
+
+Two `Badge` traps stay on record for anyone tempted to reach for it again: its enum type
+is `BadgeCanvas.Appearance`, not `Badge.Appearance`, and it is the one modern control
+whose text properties are `FontColor` / `FontSize` instead of `Color` / `Size`.
+
+**Tone functions** — these are the ones in `App.Formulas`; the colour never comes from an
+`If()` chain on a control:
+
+```powerfx
+// tone → colour. ok / warn / danger are the status ramps; info is the blue
+// "Submitted / Chờ đối ứng" tint; done and muted are the grey pair; default neutral.
+// muted text and done/muted borders fall through to the defaults (clrTextTertiary, clrBorder)
+ToneFill(tone: Text): Color =
+    Switch(tone, "ok", clrSuccessBg, "warn", clrWarningBg, "danger", clrDangerBg,
+                 "info", clrSelected, "done", clrBorderSubtle, "muted", clrBorderSubtle, clrSurfaceAlt);
+ToneText(tone: Text): Color =
+    Switch(tone, "ok", clrSuccessText, "warn", clrWarningText, "danger", clrDangerText,
+                 "info", clrAccentStrong, "done", clrTextSecondary, clrTextTertiary);
+ToneBorder(tone: Text): Color =
+    Switch(tone, "ok", clrSuccessBorder, "warn", clrWarningBorder, "danger", clrDangerBorder,
+                 "info", clrBorderStrong, clrBorder);
+
+// status code → tone (single StatusChip)
+StatusTone(code: Text): Text =
+    Switch(code, "Submitted", "info", "PendingSupervisorConfirmation", "warn",
+                 "CrossCheckFailed", "danger", "ShipmentOK", "ok",
+                 "Cancelled", "muted", "Voided", "muted", "neutral");
+
+// InspectionWorkflowStatus — App.tsx:172-221
+IsTerminalStatus(s: Text): Boolean =
+    s = "Draft" || s = "Cancelled" || s = "Voided" || s = "ShipmentOK";
+// Chip 1 — the Operator/QA pair
+PairLabel(s: Text): Text =
+    Switch(s, "Submitted", "Chờ đối ứng", "CrossCheckFailed", "NG đang mở", "Đã đối chiếu");
+PairTone(s: Text): Text = If(s = "CrossCheckFailed", "danger", "info");
+Chip1Label(s: Text): Text = If(IsTerminalStatus(s), StatusLabel(s), PairLabel(s));
+Chip1Tone(s: Text): Text  = If(IsTerminalStatus(s), StatusTone(s), PairTone(s));
+
+// Chip 2 — Supervisor: mine / other = bvnv2_supervisorsignedat of this record and its
+// counterpart; otherSubmitted = the counterpart's bvnv2_submittedat (Blank = no counterpart)
+SupLabel(mine: DateTime, other: DateTime, otherSubmitted: DateTime): Text =
+    With({ n: If(IsBlank(mine), 0, 1) + If(IsBlank(other), 0, 1) },
+        If(!IsBlank(otherSubmitted),
+           If(n = 2, "Supervisor 2/2", "Chờ Supervisor · " & n & "/2"),
+           If(IsBlank(mine), "Chờ Supervisor", "Supervisor đã xác nhận")));
+SupTone(mine: DateTime, other: DateTime, otherSubmitted: DateTime): Text =
+    If((!IsBlank(otherSubmitted) && !IsBlank(mine) && !IsBlank(other))
+       || (IsBlank(otherSubmitted) && !IsBlank(mine)), "done", "warn");
+
+// Pill width — fntCaption Bold ≈ 6 px per character plus padding; calibrate once
+PillW(t: Text): Number = Len(t) * 6 + 2 * spc8;
+```
+
+### Workflow chips
+
+`InspectionWorkflowStatus` (`src/App.tsx:172-221`) renders **one** chip for a terminal
+status and **two** otherwise. The labels and tones are fixed; a Canvas row shows exactly
+these strings:
+
+| Chip | Condition | Label | Tone (fill / text) |
+| --- | --- | --- | --- |
+| Single | `Draft`, `Cancelled`, `Voided`, `ShipmentOK` | `StatusChip` label | `StatusTone` |
+| Pair | `Submitted` | `Chờ đối ứng` | `info` — `clrSelected` / `clrAccentStrong` |
+| Pair | `CrossCheckFailed` | `NG đang mở` | `danger` — `clrDangerBg` / `clrDangerText` |
+| Pair | otherwise | `Đã đối chiếu` | `info` — `clrSelected` / `clrAccentStrong` |
+| Supervisor, counterpart submitted | both signed | `Supervisor 2/2` | `done` — `clrBorderSubtle` / `clrTextSecondary` |
+| Supervisor, counterpart submitted | n < 2 signed | `Chờ Supervisor · n/2` | `warn` — `clrWarningBg` / `clrWarningText` |
+| Supervisor, no counterpart | signed | `Supervisor đã xác nhận` | `done` |
+| Supervisor, no counterpart | unsigned | `Chờ Supervisor` | `warn` |
+
+The `n/2` count needs the counterpart's `bvnv2_supervisorsignedat`; flatten it into the
+gallery's `Items` (see §8 *Canvas table anatomy*) rather than calling `LookUp()` from
+inside the template.
 
 **Naming inconsistency to resolve.** The codebase uses two casings: `.status-Draft`
 mirrors the enum, while `.ng-state.open` and `.version-draft` are lowercased from
@@ -276,8 +396,10 @@ fills half the row.
 **Canvas.** This is a `Gallery` over the checklist points. Three rules:
 
 1. **`Gallery` is a Classic control and positions template children absolutely.** A row
-   authored at desktop width stays at desktop width everywhere. Put exactly one
-   AutoLayout `GroupContainer` in the template and build the row inside it.
+   authored at desktop width stays at desktop width everywhere. Put one AutoLayout
+   `GroupContainer` in the template and build the row inside it; the only other template
+   children allowed are optional `rec*` primitives declared *after* it (the row divider
+   and the hover overlay of §8).
 2. Pass/Fail are two `ModernButton` controls whose `Fill` / `BorderColor` / `Color` are
    driven by `ThisItem`. They are **not** a `ModernRadio` — the mockup's selected state is
    a filled button and re-clicking the same value is a no-op, which `transitionItemResult`
@@ -305,9 +427,79 @@ Inputs are `height: var(--sz-input)` — **46px**, above the tap floor. `.form-g
 two-column; `.form-actions` bleeds `-24px` to the panel edge and right-aligns.
 
 Filter surfaces: `.filterbar`, `.labeled-filterbar`, `.filter-control`,
-`.filter-search-control`, `.clear-filter-button`. Specialised inputs:
-`.serial-input-row` with a `.btn.scan` trailing button, `.po-combobox` with
-`.po-suggestions`, and `.segmented` (a pill segmented control with an `.active` member).
+`.filter-search-control`, `.clear-filter-button`, and the two grid bars `.qm-filterbar`
+(`src/styles.css:3016-3023`) and `.report-filterbar` (`:3114-3121`) —
+`repeat(6, minmax(120px, 1fr)) auto`, gap `spc12`, `align-items: end`, dropping to 3
+columns at ≤1180 (`:4007-4012`), 2 at ≤900 (`:4035-4039`) and 1 at ≤760 (`:5135-5140`).
+Specialised inputs: `.serial-input-row` with a `.btn.scan` trailing button, `.po-combobox`
+with `.po-suggestions`, and `.segmented` (a pill segmented control with an `.active`
+member).
+
+**Canvas: the filter bar** (decided 2026-08-30). **Its contents are always fully
+visible** — never clipped, never scrolled. The bar is an AutoLayout horizontal
+`GroupContainer` with `LayoutWrap: =true`, `LayoutAlignItems: =LayoutAlignItems.End`,
+`LayoutGap: =spc12` and `spc12` padding on all four sides. **Every direct child is a cell**:
+a vertical `GroupContainer` of `Height: =16 + spc4 + szInput` (label, gap, control) with
+the **same** `LayoutMinWidth: =szFilterCell` (200) and `FillPortions: =1`. The search cell
+may take `FillPortions: =2` — growth after wrapping does not change which line a cell
+lands on. The clear button lives in its own cell (`con{P}FClear`) so it counts as one.
+
+```yaml
+con{P}Filters:
+  Control: GroupContainer
+  Variant: AutoLayout
+  Properties:
+    LayoutDirection: =LayoutDirection.Horizontal
+    LayoutWrap: =true
+    LayoutAlignItems: =LayoutAlignItems.End
+    LayoutGap: =spc12
+    PaddingTop: =spc12
+    PaddingBottom: =spc12
+    PaddingLeft: =spc12
+    PaddingRight: =spc12
+    Height: =FilterBarH(Self.Width - 2 * spc12, 7)   # n = number of cells, clear included
+  Children:
+    - con{P}FFrom:      # vertical, Height: =16 + spc4 + szInput, LayoutMinWidth: =szFilterCell, FillPortions: =1
+    - con{P}FTo:
+    - con{P}FLine:
+    - con{P}FType:
+    - con{P}FStatus:
+    - con{P}FSearch:    # FillPortions: =2 — same LayoutMinWidth
+    - con{P}FClear:     # the clear button, in a cell of its own
+```
+
+The height is **computed, never guessed**:
+
+```powerfx
+// App.Formulas — cw = inner width of the bar (its Width minus 2 * spc12), n = cell count
+FilterBarH(cw: Number, n: Number): Number =
+    With({ perRow: Max(1, RoundDown((cw + spc12) / (szFilterCell + spc12), 0)) },
+        With({ rows: RoundUp(n / perRow, 0) },
+            rows * (16 + spc4 + szInput) + (rows - 1) * spc12 + 2 * spc12));
+```
+
+Where the bar's `Width` is not `Self`-readable (a bar that fills the page column), inner
+width is `App.Width - If(App.Width >= 900 && locDrawerOpen, szSidebar + spc24,
+If(App.Width < 640, spc12, spc24)) - If(App.Width < 640, spc12, spc24) - szScrollbar -
+2 * spc12` (`szScrollbar` = 20, the root scroller's gutter).
+
+Why this is exact: Power Apps renders `FillPortions` as `flex-grow` with `flex-basis: 0`
+and `LayoutMinWidth` as `min-width`, so flexbox line-breaking uses each cell's minimum
+width — with uniform minimums the row count is deterministic and `FilterBarH()` is the
+same arithmetic the renderer does.
+
+Forbidden on a filter bar:
+
+- A hard-coded row table — `If(width >= 1000, 1, If(width >= 640, 2, 4))`. It is wrong
+  at every width it was not authored at.
+- Cells with differing `LayoutMinWidth`. One wide cell breaks the row count the formula
+  assumes.
+- `LayoutOverflowY: =LayoutOverflow.Scroll` on the bar. It is a nested scroller (§13), it
+  clips dropdown flyouts, and the hidden rows are undiscoverable on touch.
+
+The bug that motivated the rule: the QM bar's height formula left out its own `2 * spc12`
+padding and estimated rows with a 200 px pitch while the search cell had
+`LayoutMinWidth: =280` — the last row was clipped at every tablet width.
 
 **Canvas control selection — match the interaction to the data, not the fashion:**
 
@@ -345,10 +537,11 @@ vertical `GroupContainer` inside the Gallery template — the bold value at `fnt
 it into a single label and loses the hierarchy that makes these tables scannable.
 
 **Canvas: `Gallery`, not a table.** Canvas has no table control. Every one of these
-becomes a `Gallery` with one AutoLayout `GroupContainer` in the template, per §6 rule 1.
-The sticky header becomes a separate non-scrolling `GroupContainer` above the Gallery,
-with column widths driven by the same `FillPortions` values as the row — otherwise the
-header and body drift apart at any width you did not author at.
+becomes a `Gallery` with one AutoLayout `GroupContainer` in the template plus the optional
+`rec*` primitives placed after it (divider, hover overlay), per §6 rule 1. The sticky
+header becomes a separate non-scrolling `GroupContainer` above the Gallery, with column
+widths driven by the same `FillPortions` values as the row — otherwise the header and
+body drift apart at any width you did not author at.
 
 Horizontal scroll (`overflow-x: auto`) has no Canvas equivalent inside a Gallery. Drop
 columns at narrow widths instead; see the density rules in
@@ -357,6 +550,116 @@ columns at narrow widths instead; see the density rules in
 **Every row must render the canonical human-readable identity as full visible text.**
 For an inspection that is the code (`OP-2026-0104`) and the serial. Initials, icons and
 record IDs do not substitute.
+
+### Row hover and click
+
+Decided 2026-08-30. **Every table row highlights on hover and opens on click.** Web:
+`tbody tr:hover { background: var(--clr-row-hover) }` with
+`--clr-row-hover: var(--clr-canvas)` (#f5f7fa), 150 ms transition
+(`src/styles.css:1339-1344`); the `.row-link` "Mở báo cáo →" is `clrNavy700` bold with a
+`clrNavy50` hover fill (`:183-196`).
+
+The modern `GroupContainer` has no `HoverFill`, and hover only reaches the topmost control
+under the pointer. So each Gallery template **ends** with a transparent `Rectangle` laid
+over the whole row:
+
+```yaml
+galQmDashRows:
+  Control: Gallery
+  Properties:
+    Selectable: =false          # Gallery has no OnSelect; the overlay carries the click
+  Children:
+    - conQmDashRow:             # the AutoLayout row — §6 rule 1
+        Control: GroupContainer
+        Variant: AutoLayout
+        # … columns, btnQmDashRowOpen …
+    - recQmDashRowLine:         # 1 px divider instead of a four-sided border
+        Control: Rectangle
+        Properties:
+          X: =0
+          Y: =Parent.TemplateHeight - 1
+          Width: =Parent.TemplateWidth
+          Height: =1
+          Fill: =clrBorderSubtle
+    - recQmDashRowHover:        # last child = topmost; declared after the row container
+        Control: Rectangle
+        Properties:
+          X: =0
+          Y: =0
+          Width: =Parent.TemplateWidth
+          Height: =Parent.TemplateHeight
+          Fill: =Color.Transparent
+          HoverFill: =clrRowHover
+          PressedFill: =clrRowHover
+          BorderStyle: =BorderStyle.None
+          BorderThickness: =0
+          TabIndex: =-1
+          AccessibleLabel: =ThisItem.Code & " · " & ThisItem.Serial
+          OnSelect: =Select(btnQmDashRowOpen)
+```
+
+Rules that follow from the overlay sitting **above** the text:
+
+- `clrRowHover` in Canvas is **translucent**: `RGBA(5, 55, 130, 0.04)`. Composited on
+  `clrSurface` (#ffffff) it is exactly `clrCanvas` #f5f7fa — the web colour. An opaque
+  `clrCanvas` fill would blank the row.
+- `TabIndex: =-1` — the overlay is not a tab stop. The row's own button
+  (`btn{P}Row…`) stays the keyboard and screen-reader path; the overlay's `OnSelect` is
+  `Select()` of that button and **never duplicates its navigation logic**.
+- Galleries stay `Selectable: =false`.
+- Rows with more than one action (Admin users and catalog, New / QA session cards) shrink
+  the overlay to exclude the action zone — `Width: =Parent.TemplateWidth - <actions width>`
+  at ≥1132, `Height: =Parent.TemplateHeight - <action row height>` below — so the inner
+  buttons stay clickable. A row that is itself a form (Admin pending transfers) gets no
+  overlay.
+- Table rows get the 1 px `rec{P}RowLine` divider (`Fill: =clrBorderSubtle`) instead of a
+  four-sided border, matching `td { border-bottom }`.
+
+### Canvas table anatomy
+
+The QM audit trail (`src/App.tsx:1714-1771`, `"Hồ sơ gần đây"`) is the reference table;
+every other table follows it.
+
+| Part | Web | Canvas |
+| --- | --- | --- |
+| Panel head | `.panel-head`: `<h2>` over uppercase `<p>` | **Two** `ModernText` — title `fntBodyLg` Semibold `clrNavy900`; subtitle `Upper("Audit trail · chỉ đọc")` `fntCaption` `clrTextMuted`. Never one label with `Char(10)` |
+| Header strip | `th` uppercase `fntCaption` `clrTextTertiary` on `clrCanvas`, bottom border `clrBorder` | `GroupContainer` `Fill: =clrCanvas`, `Height: =34`, labels `Upper(...)` `fntCaption` Semibold `clrTextTertiary`, followed by a 1 px `clrBorder` `Rectangle` |
+| Row | `td` bottom border `clrBorderSubtle` only | Horizontal AutoLayout, `LayoutAlignItems: =LayoutAlignItems.Center`, no border, `Fill: =clrSurface`, then `rec{P}RowLine` + `rec{P}RowHover` |
+| Two-line cell | `td b` over `td small` | Two `ModernText` in a vertical container (above) |
+| Columns | Phiếu (code + `formatDate(signedAt)`), Serial / Part No. (serial + partId), Line, Người thực hiện (employee code), Trạng thái, action | Same six, same order |
+| Status | `InspectionWorkflowStatus` | One or two `ModernText` pills (§5) |
+| Action | `.row-link` | `ModernButton` `Appearance: =ButtonCanvas.Appearance.Subtle`, `Color: =clrNavy700`, Bold, `"Mở báo cáo →"` (`"Mở →"` below 640) |
+| Container | `.panel` > `.table-wrap` | The table sits **directly in the panel** — one border. No card-inside-card |
+
+**Column widths are constants.** `FillPortions: =2` or `Width: =80` — never an `If()`.
+A conditional `FillPortions` renders the cell at **zero width**; that is the blank-cell
+bug seen on the QM audit trail. Header and row use identical widths and identical
+`Visible` per column.
+
+**Columns are dropped by tier, the row never reflows vertically:**
+
+| Tier | Columns |
+| --- | --- |
+| ≥ 1132 | All six |
+| 640–1131 | Hide Line and Người thực hiện |
+| < 640 | Hide Serial (the serial moves into the Phiếu cell's meta line); status narrows so the pills wrap |
+
+`TemplateSize: =If(App.Width < 1132, 76, 64)`.
+
+**Flatten lookups in `Items`.** Anything the template needs from a
+collection-of-a-collection — the counterpart's `bvnv2_supervisorsignedat`, the inspector's
+`bvnv2_employeecode` — is added once in `Items`:
+
+```powerfx
+Items: =ForAll(colQmDashRecent As r,
+    Patch(r, {
+        OtherSignedAt: LookUp(colQmDashPairs, InspectionId = r.CounterpartId).SupervisorSignedAt,
+        EmployeeCode:  LookUp(colUsers, UserId = r.InspectorId).bvnv2_employeecode
+    }))
+```
+
+A `LookUp()` inside the template runs once per row per repaint and cannot be delegated;
+a flattened `Items` runs once.
 
 ## 9. Modals, overlays and alerts
 

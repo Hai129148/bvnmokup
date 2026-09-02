@@ -3,7 +3,7 @@ App:
     Formulas: |-
       =// ============================================================
       // BVN Online Checklist 16 Point — design tokens (DESIGN_TOKENS.md)
-      // 63 tokens: 36 colours, 9 spacings, 4 radii, 8 type sizes, 6 sizes.
+      // 66 tokens: 37 colours, 9 spacings, 4 radii, 8 type sizes, 8 sizes.
       // Never write a raw hex value on a control. Use these names.
       // ============================================================
 
@@ -13,6 +13,8 @@ App:
       clrCanvas         = ColorValue("#f5f7fa");
       clrNavy50         = ColorValue("#f3f7fb");
       clrSurfaceAlt     = ColorValue("#edf1f5");
+      // Hover hàng bảng: lớp phủ nằm TRÊN chữ nên phải trong suốt; phủ lên clrSurface ra đúng clrCanvas #f5f7fa (tbody tr:hover)
+      clrRowHover       = RGBA(5, 55, 130, 0.04);
 
       // ---- Màu: đường viền ----
       clrBorderSubtle   = ColorValue("#e6ebf0");
@@ -95,6 +97,8 @@ App:
       szTopbarCompact = 60;
       szInput         = 46;
       szTouchTarget   = 44;
+      szFilterCell    = 200;                         // LayoutMinWidth chung cho MỌI ô trong thanh lọc (FilterBarH)
+      szScrollbar     = 20;                          // trừ hao thanh cuộn dọc của conXxxContent
       szKpiCard       = 4 * szTouchTarget;           // 176: du cho caption 3 dong (ban Supervisor dai hon)
 
       // ============================================================
@@ -135,13 +139,17 @@ App:
           { Role: "SupervisorOperator", Ord: 3, RouteKey: "notifications", Label: "Thông báo", InMenu: true, CanOpen: true },
           { Role: "SupervisorOperator", Ord: 4, RouteKey: "history", Label: "Lịch sử", InMenu: true, CanOpen: true },
           { Role: "SupervisorOperator", Ord: 5, RouteKey: "ng", Label: "Quản lý NG", InMenu: false, CanOpen: true },
+          { Role: "SupervisorOperator", Ord: 6, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
           { Role: "SupervisorQA", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
           { Role: "SupervisorQA", Ord: 2, RouteKey: "approval", Label: "Xác nhận phiếu", InMenu: true, CanOpen: true },
           { Role: "SupervisorQA", Ord: 3, RouteKey: "notifications", Label: "Thông báo", InMenu: true, CanOpen: true },
           { Role: "SupervisorQA", Ord: 4, RouteKey: "history", Label: "Lịch sử", InMenu: true, CanOpen: true },
           { Role: "SupervisorQA", Ord: 5, RouteKey: "ng", Label: "Quản lý NG", InMenu: false, CanOpen: true },
+          { Role: "SupervisorQA", Ord: 6, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
           { Role: "QualityManager", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
           { Role: "QualityManager", Ord: 2, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
+          { Role: "ProductionManager", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
+          { Role: "ProductionManager", Ord: 2, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
           { Role: "Admin", Ord: 1, RouteKey: "templates", Label: "Mẫu checklist", InMenu: true, CanOpen: true },
           { Role: "Admin", Ord: 2, RouteKey: "admin", Label: "Quản trị", InMenu: true, CanOpen: true }
         );
@@ -163,6 +171,7 @@ App:
           "SupervisorOperator", "Giám sát Operator",
           "SupervisorQA", "Giám sát QA",
           "QualityManager", "Quản lý chất lượng",
+          "ProductionManager", "Quản lý sản xuất",
           "Admin", "Quản trị viên",
           ""
         );
@@ -183,12 +192,42 @@ App:
       StatusTone(code: Text): Text =
         Switch(
           code,
-          "Submitted", "warn",
+          "Submitted", "info",
           "PendingSupervisorConfirmation", "warn",
           "CrossCheckFailed", "danger",
           "ShipmentOK", "ok",
+          "Cancelled", "muted",
+          "Voided", "muted",
           "neutral"
         );
+
+      // ---- Chip trạng thái theo web (src/App.tsx InspectionWorkflowStatus) ----
+      IsTerminalStatus(s: Text): Boolean =
+        s = "Draft" || s = "Cancelled" || s = "Voided" || s = "ShipmentOK";
+
+      // Chip 1 — cặp Operator/QA
+      PairLabel(s: Text): Text =
+        Switch(s, "Submitted", "Chờ đối ứng", "CrossCheckFailed", "NG đang mở", "Đã đối chiếu");
+
+      PairTone(s: Text): Text = If(s = "CrossCheckFailed", "danger", "info");
+
+      Chip1Label(s: Text): Text = If(IsTerminalStatus(s), StatusLabel(s), PairLabel(s));
+
+      Chip1Tone(s: Text): Text = If(IsTerminalStatus(s), StatusTone(s), PairTone(s));
+
+      // Chip 2 — Supervisor: mine = phiếu này, other = phiếu đối ứng, otherSubmitted = đối ứng đã ký gửi
+      SupLabel(mine: DateTime, other: DateTime, otherSubmitted: DateTime): Text =
+        With({ n: If(IsBlank(mine), 0, 1) + If(IsBlank(other), 0, 1) },
+          If(!IsBlank(otherSubmitted),
+             If(n = 2, "Supervisor 2/2", "Chờ Supervisor · " & n & "/2"),
+             If(IsBlank(mine), "Chờ Supervisor", "Supervisor đã xác nhận")));
+
+      SupTone(mine: DateTime, other: DateTime, otherSubmitted: DateTime): Text =
+        If((!IsBlank(otherSubmitted) && !IsBlank(mine) && !IsBlank(other))
+           || (IsBlank(otherSubmitted) && !IsBlank(mine)), "done", "warn");
+
+      // Bề rộng pill fntCaption Bold ≈ 6 px/ký tự + padding hai bên
+      PillW(t: Text): Number = Len(t) * 6 + 2 * spc8;
 
       NotifTypeLabel(code: Text): Text =
         Switch(
@@ -214,16 +253,19 @@ App:
         If(archived, "Đã lưu trữ", If(published, "Đang áp dụng", "Bản nháp"));
 
       // ============================================================
-      // Màu theo tone — tone là chuỗi "neutral" / "ok" / "warn" / "danger"
+      // Màu theo tone — "neutral" / "ok" / "warn" / "danger" / "info" (chờ đối ứng) / "done" (đã xác nhận) / "muted" (hủy, vô hiệu)
       // ============================================================
       ToneFill(tone: Text): Color =
-        Switch(tone, "ok", clrSuccessBg, "warn", clrWarningBg, "danger", clrDangerBg, clrSurfaceAlt);
+        Switch(tone, "ok", clrSuccessBg, "warn", clrWarningBg, "danger", clrDangerBg,
+                     "info", clrSelected, "done", clrBorderSubtle, "muted", clrBorderSubtle, clrSurfaceAlt);
 
       ToneText(tone: Text): Color =
-        Switch(tone, "ok", clrSuccessText, "warn", clrWarningText, "danger", clrDangerText, clrTextTertiary);
+        Switch(tone, "ok", clrSuccessText, "warn", clrWarningText, "danger", clrDangerText,
+                     "info", clrAccentStrong, "done", clrTextSecondary, clrTextTertiary);
 
       ToneBorder(tone: Text): Color =
-        Switch(tone, "ok", clrSuccessBorder, "warn", clrWarningBorder, "danger", clrDangerBorder, clrBorder);
+        Switch(tone, "ok", clrSuccessBorder, "warn", clrWarningBorder, "danger", clrDangerBorder,
+                     "info", clrBorderStrong, clrBorder);
 
       // ============================================================
       // Tiện ích hiển thị
@@ -233,6 +275,13 @@ App:
       Vn(t: DateTime): Text = Text(t, "dd/mm/yyyy hh:mm");
 
       VnDate(t: DateTime): Text = Text(t, "dd/mm/yyyy");
+
+      // Chiều cao thanh lọc (khớp cách flexbox ngắt dòng: mọi ô cùng LayoutMinWidth = szFilterCell)
+      // cw = bề rộng TRONG của thanh (đã trừ padding), n = số ô kể cả ô nút "Xóa lọc"
+      FilterBarH(cw: Number, n: Number): Number =
+        With({ perRow: Max(1, RoundDown((cw + spc12) / (szFilterCell + spc12), 0)) },
+          With({ rows: RoundUp(n / perRow, 0) },
+            rows * (16 + spc4 + szInput) + (rows - 1) * spc12 + 2 * spc12));
     OnStart: |-
       =Concurrent(
         Set(gblConfig, First('BVN App Configs')),

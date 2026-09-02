@@ -15,15 +15,19 @@ Screens:
           Control: GroupContainer
           Variant: AutoLayout
           Properties:
+            DropShadow: =DropShadow.None
             Fill: =clrNavy950
             Height: =Parent.Height
             LayoutAlignItems: =LayoutAlignItems.Center
             LayoutDirection: =LayoutDirection.Vertical
+            LayoutJustifyContent: |-
+              =If(conLoginCard.Height + 2 * If(App.Width < 640, spc16, spc32) <= Parent.Height,
+                LayoutJustifyContent.Center, LayoutJustifyContent.Start)
             LayoutOverflowY: =LayoutOverflow.Scroll
-            PaddingBottom: =spc32
-            PaddingLeft: =spc24
-            PaddingRight: =spc24
-            PaddingTop: =spc32
+            PaddingBottom: =If(App.Width < 640, spc16, spc32)
+            PaddingLeft: =If(App.Width < 640, spc16, spc32)
+            PaddingRight: =If(App.Width < 640, spc16, spc32)
+            PaddingTop: =If(App.Width < 640, spc16, spc32)
             Width: =Parent.Width
           Children:
             - conLoginCard:
@@ -35,24 +39,28 @@ Screens:
                   Fill: =clrSurface
                   FillPortions: =0
                   Height: |-
-                    =38 + 32 + 30 + 16 + szInput + 16 + szInput + szInput + 18
-                    + If(locLoginError <> "", 64, 0)
+                    =// brand + brand sub + title + 2 x (label + input) + submit + quick title
+                    If(App.Width < 640, 36, 46) + 32 + If(App.Width < 640, 30, 35)
+                    + 16 + szInput + 16 + szInput + szInput + 18
+                    // quick-login grid: 1 column on phones, 2 columns otherwise
                     + If(App.Width < 640, 6 * szTouchTarget + 5 * spc8, 3 * szTouchTarget + 2 * spc8)
-                    + 10 * spc12 + 2 * spc24
+                    // 10 visible children -> 9 gaps; the error banner adds itself plus a gap
+                    + 9 * spc12 + If(locLoginError <> "", 64 + spc12, 0)
+                    + 2 * If(App.Width < 640, spc16, spc24)
                   LayoutAlignItems: =LayoutAlignItems.Stretch
                   LayoutDirection: =LayoutDirection.Vertical
                   LayoutGap: =spc12
                   LayoutMinHeight: =0
                   LayoutMinWidth: =0
-                  PaddingBottom: =spc24
-                  PaddingLeft: =spc24
-                  PaddingRight: =spc24
-                  PaddingTop: =spc24
+                  PaddingBottom: =If(App.Width < 640, spc16, spc24)
+                  PaddingLeft: =If(App.Width < 640, spc16, spc24)
+                  PaddingRight: =If(App.Width < 640, spc16, spc24)
+                  PaddingTop: =If(App.Width < 640, spc16, spc24)
                   RadiusBottomLeft: =radLg
                   RadiusBottomRight: =radLg
                   RadiusTopLeft: =radLg
                   RadiusTopRight: =radLg
-                  Width: =Min(Parent.Width - 2 * spc24, 460)
+                  Width: =Min(Parent.Width - 2 * If(App.Width < 640, spc16, spc32), 460)
                 Children:
                   - lblLoginBrand:
                       Control: ModernText
@@ -61,14 +69,14 @@ Screens:
                         Align: =Align.Center
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrNavy900
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Bold
-                        Height: =46
+                        Height: =If(App.Width < 640, 36, 46)
                         PaddingBottom: =0
                         PaddingLeft: =0
                         PaddingRight: =0
                         PaddingTop: =0
-                        Size: =fntH1
+                        Size: =If(App.Width < 640, fntH2, fntH1)
                         Text: ="BVN"
                         Wrap: =false
                   - lblLoginBrandSub:
@@ -78,28 +86,28 @@ Screens:
                         Align: =Align.Center
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextMuted
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Semibold
                         PaddingBottom: =0
                         PaddingLeft: =0
                         PaddingRight: =0
                         PaddingTop: =0
                         Size: =fntLabel
-                        Text: ="ONLINE CHECKLIST" & Char(10) & "QUALITY CONTROL"
+                        Text: ="OUTGOING CHECKLIST" & Char(10) & "QUALITY CONTROL"
                   - lblLoginTitle:
                       Control: ModernText
                       Properties:
                         AccessibleLabel: ="Đăng nhập"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Bold
-                        Height: =35
+                        Height: =If(App.Width < 640, 30, 35)
                         PaddingBottom: =0
                         PaddingLeft: =0
                         PaddingRight: =0
                         PaddingTop: =0
-                        Size: =fntH2
+                        Size: =If(App.Width < 640, fntH3, fntH2)
                         Text: ="Đăng nhập"
                         Wrap: =false
                   - lblLoginCodeLabel:
@@ -108,7 +116,7 @@ Screens:
                         AccessibleLabel: ="Tài khoản nội bộ"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextTertiary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Semibold
                         Height: =16
                         PaddingBottom: =0
@@ -126,7 +134,7 @@ Screens:
                         Appearance: =Appearance.Outline
                         Color: =clrTextPrimary
                         Default: =locSeedCode
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =szInput
                         OnChange: |-
                           =UpdateContext({ locLoginCode: Self.Text, locLoginError: "" })
@@ -138,7 +146,7 @@ Screens:
                         AccessibleLabel: ="Mật khẩu"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextTertiary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Semibold
                         Height: =16
                         PaddingBottom: =0
@@ -156,7 +164,7 @@ Screens:
                         Appearance: =Appearance.Outline
                         Color: =clrTextPrimary
                         Default: =locSeedPwd
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =szInput
                         OnChange: |-
                           =UpdateContext({ locLoginPwd: Self.Text, locLoginError: "" })
@@ -170,7 +178,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrDangerText
                         Fill: =clrDangerBg
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =64
                         PaddingBottom: =spc12
                         PaddingLeft: =spc12
@@ -191,7 +199,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         BasePaletteColor: =clrNavy800
                         Color: =clrTextInverse
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Semibold
                         Height: =szInput
                         Layout: =ButtonLayout.TextOnly
@@ -226,7 +234,8 @@ Screens:
                                   If(
                                     Text(u.bvnv2_role) = "Admin",
                                     Navigate(ScrTemplates, ScreenTransition.None),
-                                    Text(u.bvnv2_role) = "QualityManager",
+                                    Text(u.bvnv2_role) = "QualityManager" || Text(u.bvnv2_role) = "ProductionManager"
+                                      || Text(u.bvnv2_role) = "SupervisorOperator" || Text(u.bvnv2_role) = "SupervisorQA",
                                     Navigate(ScrQmDashboard, ScreenTransition.None),
                                     Navigate(ScrDashboard, ScreenTransition.None)
                                   )
@@ -248,7 +257,7 @@ Screens:
                         AccessibleLabel: ="Đăng nhập nhanh"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextTertiary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Semibold
                         Height: =18
                         PaddingBottom: =0
@@ -262,13 +271,16 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
-                        Height: =If(App.Width < 640, 6 * szTouchTarget + 5 * spc8, 3 * szTouchTarget + 2 * spc8)
+                        Height: =If(App.Width < 640, 7 * szTouchTarget + 6 * spc8, 4 * szTouchTarget + 3 * spc8)
                         LayoutAlignItems: =LayoutAlignItems.Center
                         LayoutDirection: =LayoutDirection.Horizontal
                         LayoutGap: =spc8
                         LayoutMinHeight: =0
                         LayoutMinWidth: =0
+                        LayoutOverflowX: =LayoutOverflow.Scroll
+                        LayoutOverflowY: =LayoutOverflow.Scroll
                         LayoutWrap: =true
                       Children:
                         - btnLoginQuickOp:
@@ -282,10 +294,10 @@ Screens:
                               BorderStyle: =BorderStyle.Solid
                               BorderThickness: =1
                               Color: =clrAccentStrong
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               Layout: =ButtonLayout.TextOnly
-                              LayoutMinWidth: =190
+                              LayoutMinWidth: =0
                               OnSelect: |-
                                 =UpdateContext({ locSeedCode: "OP001", locSeedPwd: "demo", locLoginCode: "OP001", locLoginPwd: "demo" });
                                 Select(btnLoginSubmit)
@@ -296,7 +308,7 @@ Screens:
                               Size: =fntLabel
                               Text: ="OP001 · Nguyễn Văn An"
                               Tooltip: ="OP001 Nguyễn Văn An · Operator"
-                              Width: =If(App.Width < 640, Parent.Width, 190)
+                              Width: =If(App.Width < 640, Parent.Width, RoundDown((Parent.Width - spc8) / 2, 0))
                         - btnLoginQuickQa:
                             Control: ModernButton
                             Properties:
@@ -308,10 +320,10 @@ Screens:
                               BorderStyle: =BorderStyle.Solid
                               BorderThickness: =1
                               Color: =clrAccentStrong
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               Layout: =ButtonLayout.TextOnly
-                              LayoutMinWidth: =190
+                              LayoutMinWidth: =0
                               OnSelect: |-
                                 =UpdateContext({ locSeedCode: "QA001", locSeedPwd: "demo", locLoginCode: "QA001", locLoginPwd: "demo" });
                                 Select(btnLoginSubmit)
@@ -322,7 +334,7 @@ Screens:
                               Size: =fntLabel
                               Text: ="QA001 · Trần Thu Hà"
                               Tooltip: ="QA001 Trần Thu Hà · QA"
-                              Width: =If(App.Width < 640, Parent.Width, 190)
+                              Width: =If(App.Width < 640, Parent.Width, RoundDown((Parent.Width - spc8) / 2, 0))
                         - btnLoginQuickSup:
                             Control: ModernButton
                             Properties:
@@ -334,10 +346,10 @@ Screens:
                               BorderStyle: =BorderStyle.Solid
                               BorderThickness: =1
                               Color: =clrAccentStrong
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               Layout: =ButtonLayout.TextOnly
-                              LayoutMinWidth: =190
+                              LayoutMinWidth: =0
                               OnSelect: |-
                                 =UpdateContext({ locSeedCode: "SUP001", locSeedPwd: "demo", locLoginCode: "SUP001", locLoginPwd: "demo" });
                                 Select(btnLoginSubmit)
@@ -348,7 +360,7 @@ Screens:
                               Size: =fntLabel
                               Text: ="SUP001 · Lê Minh Quân"
                               Tooltip: ="SUP001 Lê Minh Quân · Supervisor Operator"
-                              Width: =If(App.Width < 640, Parent.Width, 190)
+                              Width: =If(App.Width < 640, Parent.Width, RoundDown((Parent.Width - spc8) / 2, 0))
                         - btnLoginQuickSupQa:
                             Control: ModernButton
                             Properties:
@@ -360,10 +372,10 @@ Screens:
                               BorderStyle: =BorderStyle.Solid
                               BorderThickness: =1
                               Color: =clrAccentStrong
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               Layout: =ButtonLayout.TextOnly
-                              LayoutMinWidth: =190
+                              LayoutMinWidth: =0
                               OnSelect: |-
                                 =UpdateContext({ locSeedCode: "SUPQA001", locSeedPwd: "demo", locLoginCode: "SUPQA001", locLoginPwd: "demo" });
                                 Select(btnLoginSubmit)
@@ -374,7 +386,7 @@ Screens:
                               Size: =fntLabel
                               Text: ="SUPQA001 · Vũ Thanh Lan"
                               Tooltip: ="SUPQA001 Vũ Thanh Lan · Supervisor QA"
-                              Width: =If(App.Width < 640, Parent.Width, 190)
+                              Width: =If(App.Width < 640, Parent.Width, RoundDown((Parent.Width - spc8) / 2, 0))
                         - btnLoginQuickQm:
                             Control: ModernButton
                             Properties:
@@ -386,10 +398,10 @@ Screens:
                               BorderStyle: =BorderStyle.Solid
                               BorderThickness: =1
                               Color: =clrAccentStrong
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               Layout: =ButtonLayout.TextOnly
-                              LayoutMinWidth: =190
+                              LayoutMinWidth: =0
                               OnSelect: |-
                                 =UpdateContext({ locSeedCode: "QM001", locSeedPwd: "demo", locLoginCode: "QM001", locLoginPwd: "demo" });
                                 Select(btnLoginSubmit)
@@ -400,7 +412,7 @@ Screens:
                               Size: =fntLabel
                               Text: ="QM001 · Phạm Ngọc Mai"
                               Tooltip: ="QM001 Phạm Ngọc Mai · Quality Manager"
-                              Width: =If(App.Width < 640, Parent.Width, 190)
+                              Width: =If(App.Width < 640, Parent.Width, RoundDown((Parent.Width - spc8) / 2, 0))
                         - btnLoginQuickAdm:
                             Control: ModernButton
                             Properties:
@@ -412,10 +424,10 @@ Screens:
                               BorderStyle: =BorderStyle.Solid
                               BorderThickness: =1
                               Color: =clrAccentStrong
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               Layout: =ButtonLayout.TextOnly
-                              LayoutMinWidth: =190
+                              LayoutMinWidth: =0
                               OnSelect: |-
                                 =UpdateContext({ locSeedCode: "ADM001", locSeedPwd: "demo", locLoginCode: "ADM001", locLoginPwd: "demo" });
                                 Select(btnLoginSubmit)
@@ -426,4 +438,30 @@ Screens:
                               Size: =fntLabel
                               Text: ="ADM001 · Đỗ Anh Tuấn"
                               Tooltip: ="ADM001 Đỗ Anh Tuấn · Admin"
-                              Width: =If(App.Width < 640, Parent.Width, 190)
+                              Width: =If(App.Width < 640, Parent.Width, RoundDown((Parent.Width - spc8) / 2, 0))
+                        - btnLoginQuickPmb:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="PM001 Trần Kha · Production Manager"
+                              Align: =Align.Left
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Outline
+                              BorderColor: =clrBorderStrong
+                              BorderStyle: =BorderStyle.Solid
+                              BorderThickness: =1
+                              Color: =clrAccentStrong
+                              Font: =Font.'Open Sans'
+                              Height: =szTouchTarget
+                              Layout: =ButtonLayout.TextOnly
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locSeedCode: "PM001", locSeedPwd: "demo", locLoginCode: "PM001", locLoginPwd: "demo" });
+                                Select(btnLoginSubmit)
+                              RadiusBottomLeft: =radMd
+                              RadiusBottomRight: =radMd
+                              RadiusTopLeft: =radMd
+                              RadiusTopRight: =radMd
+                              Size: =fntLabel
+                              Text: ="PM001 · Trần Kha"
+                              Tooltip: ="PM001 Trần Kha · Production Manager"
+                              Width: =If(App.Width < 640, Parent.Width, RoundDown((Parent.Width - spc8) / 2, 0))

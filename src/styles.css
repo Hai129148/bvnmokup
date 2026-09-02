@@ -6,6 +6,7 @@
   --clr-surface: #ffffff;
   --clr-text-inverse: #ffffff;
   --clr-canvas: #f5f7fa;
+  --clr-row-hover: var(--clr-canvas); /* tbody tr:hover (→ clrRowHover, dịch sang RGBA trong Canvas) */
   --clr-navy-50: #f3f7fb;
   --clr-surface-alt: #edf1f5;
   --clr-border-subtle: #e6ebf0;
@@ -251,12 +252,13 @@ small {
   box-shadow: 0 0 0 3px rgba(32, 182, 158, 0.15);
 }
 .login-page {
+  /* dvh tracks the mobile browser chrome; vh is the fallback */
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--clr-surface-alt);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   position: relative;
   padding: var(--spc-32);
   overflow-y: auto;
@@ -294,11 +296,19 @@ small {
 }
 .login-card {
   width: min(410px, 100%);
+  /* auto margins centre vertically without clipping the top on short viewports
+     (flex justify-content: center would push overflow out of reach) */
+  margin: auto 0;
   background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--rad-md);
   padding: var(--spc-32) var(--spc-32);
   box-shadow: 0 14px 36px rgba(8, 26, 47, 0.12);
+}
+/* >= 16px stops iOS Safari from zooming the page when an input gets focus,
+   which would otherwise break "fit to screen" on phones */
+.login-card input {
+  font-size: max(16px, var(--fnt-body-lg));
 }
 .login-title h1 {
   font-size: var(--fnt-h1);
@@ -804,8 +814,10 @@ small {
   font-style: normal;
   font-size: var(--fnt-h3);
 }
+/* Hamburger is always visible: on desktop it collapses/expands the sidebar
+   (content reflows), below 900px it opens/closes the overlay drawer. */
 .menu-btn {
-  display: none;
+  margin-right: var(--spc-8);
 }
 .sidebar {
   position: fixed;
@@ -818,6 +830,16 @@ small {
   color: var(--clr-navy-300);
   display: flex;
   flex-direction: column;
+  transition:
+    transform 0.2s ease,
+    visibility 0s linear 0s;
+}
+.sidebar:not(.open) {
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
 }
 .sidebar nav {
   padding: var(--spc-20) var(--spc-12);
@@ -886,6 +908,10 @@ small {
   padding: 102px var(--spc-32) var(--spc-48);
   margin-left: var(--sz-sidebar);
   max-width: 1700px;
+  transition: margin-left 0.2s ease;
+}
+.nav-closed .main-content {
+  margin-left: 0;
 }
 .page-head {
   display: flex;
@@ -1314,7 +1340,7 @@ tbody tr {
   transition: background-color 0.15s ease;
 }
 tbody tr:hover {
-  background: var(--clr-canvas);
+  background: var(--clr-row-hover);
 }
 td b,
 td small {
@@ -4006,9 +4032,6 @@ td small {
   .top-user {
     display: none;
   }
-  .menu-btn {
-    display: grid;
-  }
   .qm-filterbar,
   .qm-stats,
   .report-filterbar {
@@ -4021,12 +4044,7 @@ td small {
      day icon khong chu khong dung duoc khi dung mot tay tren chuyen. */
   .sidebar {
     width: 280px;
-    transform: translateX(-100%);
-    transition: transform 0.2s;
     box-shadow: 8px 0 25px var(--clr-shadow);
-  }
-  .sidebar.open {
-    transform: translateX(0);
   }
   .user-mobile {
     display: flex;
@@ -4354,8 +4372,14 @@ td small {
   .account-grid {
     grid-template-columns: repeat(3, 1fr);
   }
+  .login-page {
+    padding: var(--spc-16);
+  }
   .login-card {
-    padding: var(--spc-24) var(--spc-24);
+    padding: var(--spc-24) var(--spc-20);
+  }
+  .login-title h1 {
+    font-size: var(--fnt-h2);
   }
   .notification-pop {
     position: fixed;
@@ -5255,6 +5279,17 @@ td small {
   .status-overview-legend > div:not(.empty) {
     border-right: 0;
     border-bottom: 1px solid var(--clr-border-subtle);
+  }
+}
+@media (max-height: 560px) {
+  .login-page {
+    padding: var(--spc-12);
+  }
+  .login-brand {
+    margin-bottom: var(--spc-12);
+  }
+  .login-title h1 {
+    margin-bottom: var(--spc-12);
   }
 }
 @media print {

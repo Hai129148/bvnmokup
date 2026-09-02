@@ -1,0 +1,841 @@
+{
+  "generated": "2026-08-30T02:25:00.841Z",
+  "manifest": [
+    {
+      "file": "00-login/01-login.png",
+      "persona": "—",
+      "route": "login",
+      "what": "The login form as it opens",
+      "note": ""
+    },
+    {
+      "file": "00-login/02-quick-accounts.png",
+      "persona": "—",
+      "route": "login",
+      "what": "Đăng nhập nhanh expanded — all six demo accounts",
+      "note": ""
+    },
+    {
+      "file": "00-login/03-login-error.png",
+      "persona": "—",
+      "route": "login",
+      "what": "Wrong password — the refusal message verbatim",
+      "note": ""
+    },
+    {
+      "file": "01-operator/01-dashboard.png",
+      "persona": "Operator",
+      "route": "dashboard",
+      "what": "Landing dashboard: own drafts, submitted, awaiting confirmation, recent work",
+      "note": ""
+    },
+    {
+      "file": "01-operator/02-product-type.png",
+      "persona": "Operator",
+      "route": "new",
+      "what": "Step 1 — the three product types",
+      "note": ""
+    },
+    {
+      "file": "01-operator/03-order-list.png",
+      "persona": "Operator",
+      "route": "new",
+      "what": "Step 2 — orders in progress",
+      "note": "PO-GB-2026-309 carries two Part No. lines (GB-120-PL-STD, GB-140-PL-HD) — FR-10 evidence"
+    },
+    {
+      "file": "01-operator/04-new-inspection.png",
+      "persona": "Operator",
+      "route": "new",
+      "what": "Step 3 — the header form (PO, Part No., Quantity, customer, Serial)",
+      "note": ""
+    },
+    {
+      "file": "01-operator/05-editor-top.png",
+      "persona": "Operator",
+      "route": "inspection",
+      "what": "Checklist editor — header and point list",
+      "note": ""
+    },
+    {
+      "file": "01-operator/06-editor-fail.png",
+      "persona": "Operator",
+      "route": "inspection",
+      "what": "A point set to Fail — note field and photo area revealed",
+      "note": "Local editor state only; nothing submitted"
+    },
+    {
+      "file": "01-operator/07-overall-photos.png",
+      "persona": "Operator",
+      "route": "inspection",
+      "what": "Overall product photo section and its rule text",
+      "note": ""
+    },
+    {
+      "file": "01-operator/08-summary-blocked.png",
+      "persona": "Operator",
+      "route": "inspection",
+      "what": "Summary panel with submission blocked and the reason shown",
+      "note": ""
+    },
+    {
+      "file": "01-operator/10-history.png",
+      "persona": "Operator",
+      "route": "history",
+      "what": "History list — this persona's own records only",
+      "note": ""
+    },
+    {
+      "file": "01-operator/12-ng-task.png",
+      "persona": "Operator",
+      "route": "ng",
+      "what": "NG case list — entered from the dashboard tile, not the nav bar",
+      "note": "ng is reachable but deliberately absent from the menu (src/App.tsx:961-975)"
+    },
+    {
+      "file": "01-operator/11-history-detail.png",
+      "persona": "Operator",
+      "route": "inspection",
+      "what": "A history row opened via Chi tiết →",
+      "note": "For an inspector this reopens the record in its editor; only supervisors get a read-only detail view (src/App.tsx:4874)"
+    },
+    {
+      "file": "01-operator/tiers/dashboard@1280.png",
+      "persona": "Operator",
+      "route": "dashboard",
+      "what": "dashboard at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/dashboard@1024.png",
+      "persona": "Operator",
+      "route": "dashboard",
+      "what": "dashboard at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/dashboard@768.png",
+      "persona": "Operator",
+      "route": "dashboard",
+      "what": "dashboard at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/dashboard@375.png",
+      "persona": "Operator",
+      "route": "dashboard",
+      "what": "dashboard at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/editor@1280.png",
+      "persona": "Operator",
+      "route": "editor",
+      "what": "editor at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/editor@1024.png",
+      "persona": "Operator",
+      "route": "editor",
+      "what": "editor at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/editor@768.png",
+      "persona": "Operator",
+      "route": "editor",
+      "what": "editor at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/editor@375.png",
+      "persona": "Operator",
+      "route": "editor",
+      "what": "editor at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/history@1280.png",
+      "persona": "Operator",
+      "route": "history",
+      "what": "history at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/history@1024.png",
+      "persona": "Operator",
+      "route": "history",
+      "what": "history at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/history@768.png",
+      "persona": "Operator",
+      "route": "history",
+      "what": "history at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "01-operator/tiers/history@375.png",
+      "persona": "Operator",
+      "route": "history",
+      "what": "history at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/01-dashboard.png",
+      "persona": "QA Inspector",
+      "route": "dashboard",
+      "what": "Landing dashboard with QA sampling progress per order",
+      "note": ""
+    },
+    {
+      "file": "02-qa/02-product-type.png",
+      "persona": "QA Inspector",
+      "route": "qa-queue",
+      "what": "Step 1 — the three product types",
+      "note": ""
+    },
+    {
+      "file": "02-qa/03-order-list.png",
+      "persona": "QA Inspector",
+      "route": "qa-queue",
+      "what": "Step 2 — orders in progress",
+      "note": "PO-GB-2026-309 carries two Part No. lines (GB-120-PL-STD, GB-140-PL-HD) — FR-10 evidence"
+    },
+    {
+      "file": "02-qa/04-new-inspection.png",
+      "persona": "QA Inspector",
+      "route": "qa-queue",
+      "what": "Step 3 — the header form (PO, Part No., Quantity, customer, Serial)",
+      "note": ""
+    },
+    {
+      "file": "02-qa/05-editor-top.png",
+      "persona": "QA Inspector",
+      "route": "qa-inspection",
+      "what": "Checklist editor — header and point list",
+      "note": ""
+    },
+    {
+      "file": "02-qa/06-editor-fail.png",
+      "persona": "QA Inspector",
+      "route": "qa-inspection",
+      "what": "A point set to Fail — note field and photo area revealed",
+      "note": "Local editor state only; nothing submitted"
+    },
+    {
+      "file": "02-qa/07-overall-photos.png",
+      "persona": "QA Inspector",
+      "route": "qa-inspection",
+      "what": "Overall product photo section and its rule text",
+      "note": ""
+    },
+    {
+      "file": "02-qa/08-summary-blocked.png",
+      "persona": "QA Inspector",
+      "route": "qa-inspection",
+      "what": "Summary panel with submission blocked and the reason shown",
+      "note": ""
+    },
+    {
+      "file": "02-qa/10-history.png",
+      "persona": "QA Inspector",
+      "route": "history",
+      "what": "History list — this persona's own records only",
+      "note": ""
+    },
+    {
+      "file": "02-qa/12-ng-task.png",
+      "persona": "QA Inspector",
+      "route": "ng",
+      "what": "NG case list — entered from the dashboard tile, not the nav bar",
+      "note": "ng is reachable but deliberately absent from the menu (src/App.tsx:961-975)"
+    },
+    {
+      "file": "02-qa/11-history-detail.png",
+      "persona": "QA Inspector",
+      "route": "qa-inspection",
+      "what": "A history row opened via Chi tiết →",
+      "note": "For an inspector this reopens the record in its editor; only supervisors get a read-only detail view (src/App.tsx:4874)"
+    },
+    {
+      "file": "02-qa/tiers/dashboard@1280.png",
+      "persona": "QA Inspector",
+      "route": "dashboard",
+      "what": "dashboard at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/dashboard@1024.png",
+      "persona": "QA Inspector",
+      "route": "dashboard",
+      "what": "dashboard at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/dashboard@768.png",
+      "persona": "QA Inspector",
+      "route": "dashboard",
+      "what": "dashboard at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/dashboard@375.png",
+      "persona": "QA Inspector",
+      "route": "dashboard",
+      "what": "dashboard at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/editor@1280.png",
+      "persona": "QA Inspector",
+      "route": "editor",
+      "what": "editor at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/editor@1024.png",
+      "persona": "QA Inspector",
+      "route": "editor",
+      "what": "editor at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/editor@768.png",
+      "persona": "QA Inspector",
+      "route": "editor",
+      "what": "editor at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/editor@375.png",
+      "persona": "QA Inspector",
+      "route": "editor",
+      "what": "editor at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/history@1280.png",
+      "persona": "QA Inspector",
+      "route": "history",
+      "what": "history at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/history@1024.png",
+      "persona": "QA Inspector",
+      "route": "history",
+      "what": "history at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/history@768.png",
+      "persona": "QA Inspector",
+      "route": "history",
+      "what": "history at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "02-qa/tiers/history@375.png",
+      "persona": "QA Inspector",
+      "route": "history",
+      "what": "history at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/01-dashboard.png",
+      "persona": "Supervisor Operator",
+      "route": "dashboard",
+      "what": "Tiles: awaiting confirmation, confirmed, open NG, Chờ phiếu đối ứng",
+      "note": ""
+    },
+    {
+      "file": "03-supervisor-operator/02-approval-queue.png",
+      "persona": "Supervisor Operator",
+      "route": "approval",
+      "what": "The confirmation queue — only this supervisor's kind of record",
+      "note": ""
+    },
+    {
+      "file": "03-supervisor-operator/03-approval-detail.png",
+      "persona": "Supervisor Operator",
+      "route": "approval",
+      "what": "A record open: header, inspector confirmation strip, point list",
+      "note": ""
+    },
+    {
+      "file": "03-supervisor-operator/04-confirm-dialog.png",
+      "persona": "Supervisor Operator",
+      "route": "approval",
+      "what": "The confirm dialog — NOT pressed",
+      "note": "Captured without confirming"
+    },
+    {
+      "file": "03-supervisor-operator/05-notifications.png",
+      "persona": "Supervisor Operator",
+      "route": "notifications",
+      "what": "Notification list with severities and unread state",
+      "note": ""
+    },
+    {
+      "file": "03-supervisor-operator/06-history.png",
+      "persona": "Supervisor Operator",
+      "route": "history",
+      "what": "Confirmation history for this supervisor",
+      "note": ""
+    },
+    {
+      "file": "03-supervisor-operator/08-ng-case.png",
+      "persona": "Supervisor Operator",
+      "route": "ng",
+      "what": "NG case list — entered from the dashboard tile, not the nav bar",
+      "note": "ng is reachable but deliberately absent from the menu (src/App.tsx:961-975)"
+    },
+    {
+      "file": "03-supervisor-operator/07-history-detail.png",
+      "persona": "Supervisor Operator",
+      "route": "history",
+      "what": "One confirmed record opened read-only",
+      "note": ""
+    },
+    {
+      "file": "03-supervisor-operator/tiers/dashboard@1280.png",
+      "persona": "Supervisor Operator",
+      "route": "dashboard",
+      "what": "dashboard at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/dashboard@1024.png",
+      "persona": "Supervisor Operator",
+      "route": "dashboard",
+      "what": "dashboard at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/dashboard@768.png",
+      "persona": "Supervisor Operator",
+      "route": "dashboard",
+      "what": "dashboard at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/dashboard@375.png",
+      "persona": "Supervisor Operator",
+      "route": "dashboard",
+      "what": "dashboard at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/approval@1280.png",
+      "persona": "Supervisor Operator",
+      "route": "approval",
+      "what": "approval at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/approval@1024.png",
+      "persona": "Supervisor Operator",
+      "route": "approval",
+      "what": "approval at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/approval@768.png",
+      "persona": "Supervisor Operator",
+      "route": "approval",
+      "what": "approval at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/approval@375.png",
+      "persona": "Supervisor Operator",
+      "route": "approval",
+      "what": "approval at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/history@1280.png",
+      "persona": "Supervisor Operator",
+      "route": "history",
+      "what": "history at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/history@1024.png",
+      "persona": "Supervisor Operator",
+      "route": "history",
+      "what": "history at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/history@768.png",
+      "persona": "Supervisor Operator",
+      "route": "history",
+      "what": "history at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "03-supervisor-operator/tiers/history@375.png",
+      "persona": "Supervisor Operator",
+      "route": "history",
+      "what": "history at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/01-dashboard.png",
+      "persona": "Supervisor QA",
+      "route": "dashboard",
+      "what": "Tiles: awaiting confirmation, confirmed, open NG, Chờ phiếu đối ứng",
+      "note": ""
+    },
+    {
+      "file": "04-supervisor-qa/02-approval-queue.png",
+      "persona": "Supervisor QA",
+      "route": "approval",
+      "what": "The confirmation queue — only this supervisor's kind of record",
+      "note": ""
+    },
+    {
+      "file": "04-supervisor-qa/03-approval-detail.png",
+      "persona": "Supervisor QA",
+      "route": "approval",
+      "what": "A record open: header, inspector confirmation strip, point list",
+      "note": ""
+    },
+    {
+      "file": "04-supervisor-qa/04-confirm-dialog.png",
+      "persona": "Supervisor QA",
+      "route": "approval",
+      "what": "The confirm dialog — NOT pressed",
+      "note": "Captured without confirming"
+    },
+    {
+      "file": "04-supervisor-qa/05-notifications.png",
+      "persona": "Supervisor QA",
+      "route": "notifications",
+      "what": "Notification list with severities and unread state",
+      "note": ""
+    },
+    {
+      "file": "04-supervisor-qa/06-history.png",
+      "persona": "Supervisor QA",
+      "route": "history",
+      "what": "Confirmation history for this supervisor",
+      "note": ""
+    },
+    {
+      "file": "04-supervisor-qa/08-ng-case.png",
+      "persona": "Supervisor QA",
+      "route": "ng",
+      "what": "NG case list — entered from the dashboard tile, not the nav bar",
+      "note": "ng is reachable but deliberately absent from the menu (src/App.tsx:961-975)"
+    },
+    {
+      "file": "04-supervisor-qa/07-history-detail.png",
+      "persona": "Supervisor QA",
+      "route": "history",
+      "what": "One confirmed record opened read-only",
+      "note": ""
+    },
+    {
+      "file": "04-supervisor-qa/tiers/dashboard@1280.png",
+      "persona": "Supervisor QA",
+      "route": "dashboard",
+      "what": "dashboard at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/dashboard@1024.png",
+      "persona": "Supervisor QA",
+      "route": "dashboard",
+      "what": "dashboard at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/dashboard@768.png",
+      "persona": "Supervisor QA",
+      "route": "dashboard",
+      "what": "dashboard at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/dashboard@375.png",
+      "persona": "Supervisor QA",
+      "route": "dashboard",
+      "what": "dashboard at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/approval@1280.png",
+      "persona": "Supervisor QA",
+      "route": "approval",
+      "what": "approval at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/approval@1024.png",
+      "persona": "Supervisor QA",
+      "route": "approval",
+      "what": "approval at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/approval@768.png",
+      "persona": "Supervisor QA",
+      "route": "approval",
+      "what": "approval at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/approval@375.png",
+      "persona": "Supervisor QA",
+      "route": "approval",
+      "what": "approval at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/history@1280.png",
+      "persona": "Supervisor QA",
+      "route": "history",
+      "what": "history at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/history@1024.png",
+      "persona": "Supervisor QA",
+      "route": "history",
+      "what": "history at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/history@768.png",
+      "persona": "Supervisor QA",
+      "route": "history",
+      "what": "history at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "04-supervisor-qa/tiers/history@375.png",
+      "persona": "Supervisor QA",
+      "route": "history",
+      "what": "history at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/01-dashboard-kpis.png",
+      "persona": "Quality Manager",
+      "route": "dashboard",
+      "what": "KPI row: failure rate, NG rate, backlog, overdue, awaiting counterpart",
+      "note": ""
+    },
+    {
+      "file": "05-quality-manager/02-dashboard-quality-by-type.png",
+      "persona": "Quality Manager",
+      "route": "dashboard",
+      "what": "Quality by product type and the status mix",
+      "note": ""
+    },
+    {
+      "file": "05-quality-manager/03-recent-records.png",
+      "persona": "Quality Manager",
+      "route": "dashboard",
+      "what": "The recent-records audit list",
+      "note": ""
+    },
+    {
+      "file": "05-quality-manager/04-reports-filters.png",
+      "persona": "Quality Manager",
+      "route": "reports",
+      "what": "Reports with the filter bar and all five charts",
+      "note": ""
+    },
+    {
+      "file": "05-quality-manager/05-reports-filtered.png",
+      "persona": "Quality Manager",
+      "route": "reports",
+      "what": "Reports after applying a filter",
+      "note": "Filter is view state only — no data written"
+    },
+    {
+      "file": "05-quality-manager/tiers/dashboard@1280.png",
+      "persona": "Quality Manager",
+      "route": "dashboard",
+      "what": "dashboard at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/tiers/dashboard@1024.png",
+      "persona": "Quality Manager",
+      "route": "dashboard",
+      "what": "dashboard at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/tiers/dashboard@768.png",
+      "persona": "Quality Manager",
+      "route": "dashboard",
+      "what": "dashboard at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/tiers/dashboard@375.png",
+      "persona": "Quality Manager",
+      "route": "dashboard",
+      "what": "dashboard at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/tiers/reports@1280.png",
+      "persona": "Quality Manager",
+      "route": "reports",
+      "what": "reports at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/tiers/reports@1024.png",
+      "persona": "Quality Manager",
+      "route": "reports",
+      "what": "reports at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/tiers/reports@768.png",
+      "persona": "Quality Manager",
+      "route": "reports",
+      "what": "reports at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "05-quality-manager/tiers/reports@375.png",
+      "persona": "Quality Manager",
+      "route": "reports",
+      "what": "reports at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/01-templates-list.png",
+      "persona": "Administrator",
+      "route": "templates",
+      "what": "Template versions and their statuses",
+      "note": ""
+    },
+    {
+      "file": "06-admin/02-template-points.png",
+      "persona": "Administrator",
+      "route": "templates",
+      "what": "The point editor for a version, and the version timeline",
+      "note": ""
+    },
+    {
+      "file": "06-admin/03-admin-users.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "User list with roles and assignments",
+      "note": ""
+    },
+    {
+      "file": "06-admin/04-admin-lines.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "The production line catalogue",
+      "note": ""
+    },
+    {
+      "file": "06-admin/05-admin-shifts.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "The work shift catalogue",
+      "note": ""
+    },
+    {
+      "file": "06-admin/06-admin-config.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "Configuration: sampling rates, photo limits, escalation",
+      "note": ""
+    },
+    {
+      "file": "06-admin/tiers/templates@1280.png",
+      "persona": "Administrator",
+      "route": "templates",
+      "what": "templates at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/tiers/templates@1024.png",
+      "persona": "Administrator",
+      "route": "templates",
+      "what": "templates at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/tiers/templates@768.png",
+      "persona": "Administrator",
+      "route": "templates",
+      "what": "templates at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/tiers/templates@375.png",
+      "persona": "Administrator",
+      "route": "templates",
+      "what": "templates at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/tiers/admin@1280.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "admin at 1280px — ExtraLarge",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/tiers/admin@1024.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "admin at 1024px — Large",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/tiers/admin@768.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "admin at 768px — Medium (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    },
+    {
+      "file": "06-admin/tiers/admin@375.png",
+      "persona": "Administrator",
+      "route": "admin",
+      "what": "admin at 375px — Small (drawer)",
+      "note": "Viewport-framed, not full page — see Reading these captures"
+    }
+  ],
+  "gaps": [
+    {
+      "file": "01-operator/09-confirm-dialog.png",
+      "persona": "Operator",
+      "reason": "confirm dialog: validation blocks the dialog on the seeded draft — \"Mục 1: Fail phải có ghi chú\". Completing the draft would be a write."
+    },
+    {
+      "file": "02-qa/09-confirm-dialog.png",
+      "persona": "QA Inspector",
+      "reason": "confirm dialog: validation blocks the dialog on the seeded draft — \"Mục 1: Fail phải có ghi chú\". Completing the draft would be a write."
+    },
+    {
+      "file": "06-admin/07-pending-transfers.png",
+      "persona": "Administrator",
+      "reason": "pending transfers: pending-transfer panel not present (no pending transfers seeded)"
+    }
+  ],
+  "pageErrors": [
+    {
+      "where": "(startup)",
+      "type": "console.error",
+      "message": "Failed to load resource: the server responded with a status of 404 (Not Found) — http://localhost:5175/favicon.ico"
+    }
+  ]
+}

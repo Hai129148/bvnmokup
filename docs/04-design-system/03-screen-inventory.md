@@ -139,7 +139,7 @@ Per-screen reasoning comments exist at `src/styles.css:4049`, `:4065`, `:4135` a
 
 ---
 
-## `dashboard` — `Dashboard` (`src/App.tsx:1839`)
+## `dashboard` — `Dashboard` (`src/App.tsx:1807`)
 
 Role-adaptive work queue. Prefix `Dash`.
 
@@ -175,28 +175,33 @@ authored at.
 (a real element, not `::after`). The root container needs
 `LayoutOverflowY: =LayoutOverflow.Scroll`; this screen is well over a viewport tall.
 
-## `dashboard` (QM) — `QualityManagerDashboard` (`src/App.tsx:1459`)
+## `dashboard` (QM) — `QualityManagerDashboard` (`src/App.tsx:1430`)
 
-Eyebrow `"QUALITY MANAGER · AUDIT"`, title `"Dashboard & báo cáo chất lượng"`. Prefix
-`QmDash`. Screenshot: `audit-screens/quality-manager-report.png`.
+Eyebrow `"QUALITY MANAGER · AUDIT"`, title `"Tổng quan chất lượng · {currentUser.name}"`
+(`src/App.tsx:1588`). Prefix `QmDash`. Screenshot:
+`audit-screens/quality-manager-report.png`.
 
 ```text
-PageHead
+PageHead                      head action "Mở báo cáo" → reports
+.qm-filterbar                 panel; grid repeat(6, minmax(120px,1fr)) auto — §7 filter bar
 .qm-stats
 .qm-dashboard-grid            1.7fr | minmax(320px, 0.8fr)
-├── "Hồ sơ gần đây"
-├── "Chất lượng theo loại"
-└── "Trạng thái hồ sơ"
+├── .panel "Hồ sơ gần đây"    Audit trail · chỉ đọc — table → Gallery (the reference table, §8)
+└── aside.panel "Chất lượng theo loại"
+    ├── .qm-product-row × 3
+    ├── .qm-status-summary    "Trạng thái hồ sơ"
+    └── .qm-audit-note        "Phạm vi quyền" (src/App.tsx:1812)
 ```
 
-**Patterns.** Stat tiles, `.score-ring` (**replace — see §12**), status distribution,
-two-line cell tables.
+**Patterns.** Stat tiles, the filter bar (§7 — height from `FilterBarH()`), status
+distribution, the two-line cell table with workflow chips and row hover (§5, §8).
 
-**Reflow.** Collapse `.qm-dashboard-grid` to one column below `bpStack`. The 320px
-minimum on the right column is a hard floor: below it the status panel's labels wrap
-mid-word.
+**Reflow.** `.qm-filterbar` drops from 6 to 3 columns below 1180, 2 below 900, 1 below
+760. `.qm-dashboard-grid` collapses to one column below 1180 (`src/styles.css:4035-4039`).
+The 320px minimum on the right column is a hard floor: below it the status panel's labels
+wrap mid-word.
 
-## `new` / `qa-queue` step 1 — `ProductTypeStep` (`src/App.tsx:2423`)
+## `new` / `qa-queue` step 1 — `ProductTypeStep` (`src/App.tsx:2404`)
 
 Title `"Chọn loại sản phẩm kiểm tra"`, eyebrow includes the step counter, e.g.
 `"OPERATOR · BƯỚC 2/3"`. Prefix `PType`. Screenshot:
@@ -223,7 +228,7 @@ do not shrink them to fit three across on a phone.
 **Canvas.** `ModernCard` with `OnSelect`, or `ModernButton` with a nested layout. Prefer
 `ModernCard` — this is a record selection, and it needs `Image: =Blank()` set explicitly.
 
-## `new` / `qa-queue` step 2 — `OrderSessionStep` (`src/App.tsx:2514`)
+## `new` / `qa-queue` step 2 — `OrderSessionStep` (`src/App.tsx:2495`)
 
 `"Công việc đang làm"` — resume an open order session, open its draft, or start a new
 order. Prefix `OrdSess`. Screenshot: `audit-screens/operator-restored-draft.png`.
@@ -236,7 +241,7 @@ mid-order must land back exactly where they were, with the header snapshot intac
 the resume affordance a full-width `ModernButton` inside each session card, not a `→`
 link in a corner.
 
-## `new` / `qa-queue` step 3 — `NewInspection` (`src/App.tsx:2653`)
+## `new` / `qa-queue` step 3 — `NewInspection` (`src/App.tsx:2636`)
 
 Header form: Production Order, Part No., Quantity, customer, Serial. One component for
 both Operator and QA via `kind`. Prefix `NewIns`. Screenshot:
@@ -263,7 +268,7 @@ inspection exists for that PO. Bind `DisplayMode` to that condition rather than 
 fields — a locked-but-visible field tells the operator why they cannot type; a hidden one
 does not. `.locked-note` carries that explanation in the mockup.
 
-## `inspection` — `InspectionWorkspace` (`src/App.tsx:3451`)
+## `inspection` — `InspectionWorkspace` (`src/App.tsx:3458`)
 
 Operator checklist workspace. Prefix `InsEdit`.
 
@@ -294,7 +299,7 @@ The sticky summary panel has no Canvas equivalent as `position: sticky`. Either 
 a fixed-position container at the screen root (desktop) or let it flow at the bottom
 (narrow) — decided by `bpStack`.
 
-## `qa-inspection` — `QaInspection` (`src/App.tsx:3822`)
+## `qa-inspection` — `QaInspection` (`src/App.tsx:3826`)
 
 QA workspace plus cross-check outcome. Prefix `QaEdit`.
 
@@ -313,7 +318,7 @@ same component-library checklist component.
 to `bvnv2_crosscheckat` being present, not to a local variable — the counterpart may be
 submitted by another user while this screen is open.
 
-## `ng` — `NgCases` (`src/App.tsx:4187`)
+## `ng` — `NgCases` (`src/App.tsx:4189`)
 
 Eyebrow `"NON-CONFORMITY"`. Prefix `Ng`.
 
@@ -336,7 +341,7 @@ that round. Enforce that in the data source filter, not only in `Visible` — a 
 control still fetches, and a Supervisor must not be able to read an NG case through a
 deep link before it opens.
 
-## `approval` — `SupervisorConfirmation` (`src/App.tsx:4359`)
+## `approval` — `SupervisorConfirmation` (`src/App.tsx:4361`)
 
 Eyebrow `"SUPERVISOR"`, title `"Xác nhận phiếu kiểm tra"`. Prefix `Appr`. Screenshots:
 `audit-screens/supervisor-operator-dashboard.png`,
@@ -369,7 +374,7 @@ quality approval, and the UI copy must not imply otherwise. There is no Approve/
 pair here; there is one confirm action plus a transfer path. Do not synthesise a Reject
 button to satisfy a generic review-queue pattern.
 
-## `notifications` — `NotificationsPage` (`src/App.tsx:1353`)
+## `notifications` — `NotificationsPage` (`src/App.tsx:1306`)
 
 Eyebrow `"WORKFLOW INBOX"`, title `"Thông báo nghiệp vụ"`. Prefix `Notif`.
 
@@ -405,7 +410,7 @@ The bell in the topbar shows an unread count and opens `.notification-pop`, a fl
 panel at `--shd-lg`. That is a separate overlay container on every screen — give it the
 screen's own prefix, per the unique-name rule.
 
-## `history` — `History` (`src/App.tsx:4642`)
+## `history` — `History` (`src/App.tsx:4637`)
 
 Eyebrow `"TRACEABILITY"` (inspector) / `"CONFIRMATION AUDIT"` (supervisor). Prefix `Hist`.
 
@@ -433,7 +438,7 @@ columns (`bvnv2_ponumbernorm`, `bvnv2_unitserialnorm`, `bvnv2_partidnorm`,
 The `history-filter:` deep-link presets (`src/App.tsx:87-97`) arrive from dashboard tiles
 and notifications. Carry them as a parameter on `Navigate()`.
 
-## `reports` — `Reports` (`src/App.tsx:4923`)
+## `reports` — `Reports` (`src/App.tsx:4911`)
 
 Eyebrow `"QUALITY ANALYTICS"`. Prefix `Rpt`.
 
@@ -462,7 +467,7 @@ action needs a Power Automate flow. See
 [../05-power-platform/04-power-automate-guide.md](../05-power-platform/04-power-automate-guide.md)
 §Export.
 
-## `templates` — `Templates` (`src/App.tsx:5463`)
+## `templates` — `Templates` (`src/App.tsx:5451`)
 
 Eyebrow `"CHECKLIST ADMINISTRATION"`, title `"Quản lý mẫu checklist"`. Prefix `Tpl`.
 Administrator landing screen.
@@ -486,7 +491,7 @@ new version's status chip changing to *Active* in place, not a toast.
 **The app never hard-codes 16 points.** It reads the active template's point count. Keep
 that: no formula may assume `CountRows(...) = 16`.
 
-## `admin` — `Admin` (`src/App.tsx:6518`)
+## `admin` — `Admin` (`src/App.tsx:6506`)
 
 Eyebrow `"SYSTEM ADMINISTRATION"`, title `"Người dùng, vai trò & cấu hình"`. Prefix
 `Admin`.
@@ -512,7 +517,7 @@ The four tabs each hold a full CRUD surface, so this screen carries a lot of con
 If it exceeds a comfortable control count, split *Cấu hình* into its own screen rather
 than trimming the CRUD paths — configuration is read far more often than edited.
 
-## `Login` (`src/App.tsx:1000`)
+## `Login` (`src/App.tsx:953`)
 
 Pre-auth. Not in the route union.
 
@@ -534,7 +539,7 @@ state rather than defaulting to Operator.
 The six demo accounts (`OP001`, `QA001`, `SUP001`, `SUPQA001`, `QM001`, `ADM001`) are seed
 data for testing, not a feature to port.
 
-## `Shell` (`src/App.tsx:1101`) and `SessionRoot` (`:7122`)
+## `Shell` (`src/App.tsx:1054`) and `SessionRoot` (`:7122`)
 
 `Shell` is the app frame — topbar, role-filtered sidebar, notification bell and popover,
 profile button, and the global persistence and autosave alert banners.

@@ -5,9 +5,12 @@ The visual language of the mockup is one flat token block at the top of `src/sty
 — `(→ App.Formulas clr*)`, `(→ spc*)`, `(→ rad*)`, `(→ fnt*)`, `(→ sz*)` — so the naming for
 the Canvas build is already decided and is not open for revision here.
 
-63 tokens live in `:root`: 36 colour, 9 spacing, 4 radius, 8 font-size, 6 structural. A
-further 18 scoped custom properties are declared lower down for variant theming; §7 covers
-those separately because Canvas cannot express them at all.
+66 tokens: 37 colour, 9 spacing, 4 radius, 8 font-size, 8 structural. 64 of them live in
+`:root` (`--clr-row-hover` was added 2026-08-30); the two structural sizes `szFilterCell`
+and `szScrollbar` are Canvas-only — they size things the web layout gets from flexbox and
+the browser for free — and have no CSS custom property. A further 18 scoped custom
+properties are declared lower down for variant theming; §7 covers those separately because
+Canvas cannot express them at all.
 
 > `tools/docs/doc.css` is a **different** design system. It styles the generated PDF
 > documentation and its palette deliberately does not match the app. Never take a value
@@ -16,7 +19,7 @@ those separately because Canvas cannot express them at all.
 ## 1. Colour
 
 Power Fx alpha is a 0–1 decimal, not a hex byte. Every colour below is opaque except the
-last two.
+last three.
 
 ### Surfaces and structure
 
@@ -81,9 +84,18 @@ onto `clrTextPrimary` — never onto `clrTextFaint`, which fails contrast on whi
 | --- | --- | --- | --- | --- |
 | `--clr-overlay` | `#06152599` | `clrOverlay` | `RGBA(6, 21, 37, 0.6)` | Alpha byte `0x99` = 153 → `153/255 ≈ 0.6` |
 | `--clr-shadow` | `#00000055` | `clrShadow` | `RGBA(0, 0, 0, 0.333)` | Alpha byte `0x55` = 85 → `85/255 ≈ 0.333` |
+| `--clr-row-hover` | `var(--clr-canvas)` | `clrRowHover` | `RGBA(5, 55, 130, 0.04)` | Table row hover (`src/styles.css:9`, `:1342`). **Translucent in Canvas on purpose** — see below |
 
 `clrOverlay` is the modal scrim. In Canvas it is a full-screen `GroupContainer` `Fill`
 behind the dialog container — Canvas has no `backdrop` pseudo-element.
+
+`clrRowHover` is opaque on the web (`tbody tr:hover` paints the row itself, under the
+text) but **translucent in Canvas**. A modern `GroupContainer` has no `HoverFill`, so the
+Canvas hover is a transparent `Rectangle` laid *over* the whole row
+([02-component-patterns.md](02-component-patterns.md) §8) — an opaque `clrCanvas` there
+would blank the text. `RGBA(5, 55, 130, 0.04)` composited on `clrSurface` #ffffff is
+exactly `clrCanvas` #f5f7fa, so the visible colour is the web colour. Do not "correct" it
+to the opaque value.
 
 ## 2. The 4-part ramp — the most reusable rule here
 
@@ -143,8 +155,13 @@ rounded filled surface. Confirm with `describe_control` before styling.
 idiom; Canvas needs a real number. Set the radius to **half the control's fixed height**
 instead — status chips render at 20px tall, so `RadiusTopLeft: =10` and the other three
 corners. Do not pass 999 to `BorderRadius`; it clamps unpredictably across control types.
-Where a `Badge` control is used instead of a hand-built chip, its own shape handles this
-and no radius is set at all.
+
+*2026-08-30:* the live app defines `radPill = 999` and the `ModernText` status pill
+(22 tall, [02-component-patterns.md](02-component-patterns.md) §5) sets the four
+`Radius*` corner properties to it — on the modern text control the corner radius clamps
+to half the height and renders a clean pill. That is the one sanctioned use of the 999
+value; `ModernCard.BorderRadius` still takes the half-height number. `Badge` is no longer
+used for status.
 
 ## 5. Type scale — `--fnt-*`
 
@@ -181,6 +198,13 @@ These are fixed pixel measurements, not a scale to be re-derived.
 | `--sz-topbar-compact` | 60 | `szTopbarCompact` | Topbar height below 640 (`src/styles.css:4147`) |
 | `--sz-input` | 46 | `szInput` | Input and select height |
 | `--sz-touch` | 44 | `szTouch` | Minimum tap target |
+| — (Canvas only) | 200 | `szFilterCell` | `LayoutMinWidth` of **every** cell in a filter bar; the pitch `FilterBarH()` counts rows with |
+| — (Canvas only) | 20 | `szScrollbar` | Vertical scrollbar gutter of the root content scroller, subtracted when computing an inner width |
+
+`szFilterCell` and `szScrollbar` (added 2026-08-30) have no CSS counterpart: the web
+filter bar is a CSS grid that wraps by itself and the browser owns the scrollbar. In
+Canvas both have to be numbers, and they belong here so no screen invents its own.
+`szFilterCell` is a minimum, not a width — cells still grow with `FillPortions`.
 
 **`--sz-topbar-compact` is live.** Below 640 the topbar drops to 60 and the drawer and
 scrim follow it — `src/styles.css:4147`, `:4161`, `:4168`. Implement it.
@@ -428,6 +452,7 @@ clrDangerBorder   = RGBA(232, 183, 183, 1);
 clrDangerBg       = RGBA(253, 232, 232, 1);
 clrOverlay        = RGBA(6, 21, 37, 0.6);
 clrShadow         = RGBA(0, 0, 0, 0.333);
+clrRowHover       = RGBA(5, 55, 130, 0.04);   // translucent: overlay above the text; = clrCanvas on clrSurface
 
 // ---- Spacing 4/8/12/16/20/24/32/40/48 ----
 spc4  = 4;   spc8  = 8;   spc12 = 12;
@@ -446,6 +471,9 @@ fntH3      = 18;  fntH2      = 24;  fntH1    = 32;
 // ---- Structural sizes — fixed, do not re-derive ----
 szSidebar = 232;  szTopbar = 68;  szInput = 46;  szTouch = 44;
 // szSidebarRail (78) and szTopbarCompact (60) are declared but unused — omitted.
+// Canvas-only sizes (no CSS counterpart) — 2026-08-30
+szFilterCell = 200;   // LayoutMinWidth of every filter-bar cell — see FilterBarH() in 02-component-patterns.md §7
+szScrollbar  = 20;    // root content scroller gutter, subtracted from inner widths
 
 // ---- Variant theming (replaces scoped CSS custom properties) ----
 TypeColor(pt: Text): Color =
@@ -462,3 +490,8 @@ TypeBorder(pt: Text): Color =
 Named formulas are recomputed automatically and cost nothing at runtime, which is why
 these belong in `App.Formulas` rather than in `App.OnStart` as `Set()` variables. See
 `../05-power-platform/03-coding-conventions.md` §2.
+
+The derived formulas that consume these tokens — `ToneFill()` / `ToneText()` /
+`ToneBorder()`, `StatusTone()`, the workflow-chip helpers and `PillW()`
+([02-component-patterns.md](02-component-patterns.md) §5), and `FilterBarH()` (§7 of the
+same document) — sit in the same `App.Formulas` block directly below this one.

@@ -11,3 +11,6 @@ docs/.build/
 # Cong cu tu dong hoa/E2E (dieu khien Chrome, va flow) - khong thuoc nguon mockup
 scripts/
 e2e-photo*.png
+
+# Debris tu browser automation (Playwright MCP) - khong thuoc nguon mockup
+.playwright-mcp/

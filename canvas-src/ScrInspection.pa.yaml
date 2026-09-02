@@ -10,56 +10,57 @@ Screens:
             statuscode = 'Status Reason (BVN App Notifications)'.Unread)));
         Set(gblInsp,
           If(gblCtxInspectionId <> "",
-            LookUp('Inspections', bvnv2_inspectionid = GUID(gblCtxInspectionId))));
+            LookUp('Inspections', Inspection = GUID(gblCtxInspectionId))));
         UpdateContext({
-          locFound: !IsBlank(gblInsp.bvnv2_inspectionid),
+          locFound: !IsBlank(gblInsp.Inspection),
           locSaving: false, locDirty: false, locSaveState: "saved",
           locMsg: "", locSigOpen: false, locConfirmKind: "", locConfirmOpen: false,
-          locVoidReason: ""
+          locVoidReason: "", locSigReset: false, locHasInk: false
         });
         UpdateContext({
           locLocked:
-            gblInsp.statuscode <> 'Status Reason (Inspections)'.Draft
+            gblInsp.'Status Reason' <> 'Status Reason (Inspections)'.Draft
             || gblRole <> "Operator"
             // Duyet gblInsp.bvnv2_InspectorId.bvnv2_userprofileid o client tra blank
             // (Power Apps khong nap san ban ghi lien ket) -> doi chieu phia server.
             || IsBlank(LookUp('Inspections',
-                 bvnv2_inspectionid = gblInsp.bvnv2_inspectionid
-                 && bvnv2_InspectorId.bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid))
+                 Inspection = gblInsp.Inspection
+                 && Inspector.bvnv2_userprofileid = gblCurrentUser.bvnv2_userprofileid))
         });
         ClearCollect(colInspItems,
           SortByColumns(
             Filter('Checklist Items',
-              bvnv2_ChecklistTemplateId.bvnv2_checklisttemplateid
-                = gblInsp.bvnv2_TemplateId.bvnv2_checklisttemplateid,
-              statecode = 'Status (Checklist Items)'.Active),
+              'Checklist Template'.'Checklist Template'
+                = gblInsp.'Checklist Template'.'Checklist Template',
+              Status = 'Status (Checklist Items)'.Active),
             "bvnv2_pointno",
             SortOrder.Ascending));
         ClearCollect(colInspSaved,
           Filter('Inspection Results',
-            bvnv2_InspectionId.bvnv2_inspectionid = gblInsp.bvnv2_inspectionid));
+            bvnv2_InspectionId.Inspection = gblInsp.Inspection));
         ClearCollect(colInspResults,
           ForAll(colInspItems As it,
             {
-              PointNo: it.bvnv2_pointno,
-              PointCode: it.bvnv2_pointcode,
+              PointNo: it.'Point No',
+              PointCode: it.'Point Code',
               ResultCode: With(
-                { sv: LookUp(colInspSaved, bvnv2_pointcode = it.bvnv2_pointcode) },
+                { sv: LookUp(colInspSaved, bvnv2_pointcode = it.'Point Code') },
                 If(IsBlank(sv.bvnv2_inspectionresultid), "", Text(sv.bvnv2_result))),
               Note: Coalesce(
-                LookUp(colInspSaved, bvnv2_pointcode = it.bvnv2_pointcode).bvnv2_note, "")
+                LookUp(colInspSaved, bvnv2_pointcode = it.'Point Code').bvnv2_note, "")
             }));
         ClearCollect(colInspPhotos,
           ForAll(
             Filter('BVN Evidences',
-              bvnv2_InspectionId.bvnv2_inspectionid = gblInsp.bvnv2_inspectionid,
+              bvnv2_InspectionId.Inspection = gblInsp.Inspection,
               bvnv2_isactive = 'Is Active (BVN Evidences)'.Active) As e,
             {
               EvidenceId: Text(e.bvnv2_evidenceid),
               PointCode: Coalesce(e.bvnv2_pointcode, ""),
               Scope: If(e.bvnv2_evidencetype = 'Evidence Type (BVN Evidences)'.ProductOverview,
                 "overview", "point"),
-              FilePath: Coalesce(e.bvnv2_filepath, "")
+              FilePath: Coalesce(e.bvnv2_filepath, ""),
+              LocalPhoto: ""
             }));
         Set(gblCtxInspectionId, "")
     Children:
@@ -68,7 +69,7 @@ Screens:
           Properties:
             Duration: =1500
             Height: =0
-            OnTimerEnd: =Select(btnInspSaveDraft)
+            OnTimerEnd: =Select(btnInspSaveDraftb)
             Reset: =!locDirty
             Start: =locDirty && !locSaving && !locLocked
             Visible: =false
@@ -77,6 +78,7 @@ Screens:
           Control: GroupContainer
           Variant: AutoLayout
           Properties:
+            DropShadow: =DropShadow.None
             Fill: =clrCanvas
             Height: =Parent.Height
             LayoutAlignItems: =LayoutAlignItems.Stretch
@@ -87,6 +89,7 @@ Screens:
                 Control: GroupContainer
                 Variant: AutoLayout
                 Properties:
+                  DropShadow: =DropShadow.None
                   Fill: =clrNavy950
                   FillPortions: =0
                   Height: =If(App.Width < 640, szTopbarCompact, szTopbar)
@@ -118,6 +121,7 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =52
                         LayoutAlignItems: =LayoutAlignItems.Center
@@ -125,7 +129,7 @@ Screens:
                         LayoutGap: =spc12
                         LayoutMinHeight: =0
                         LayoutMinWidth: =0
-                        Width: =If(App.Width < 640, 68, 232)
+                        Width: =If(App.Width < 640, 76, 244)
                       Children:
                         - btnInspBrandMark:
                             Control: ModernButton
@@ -136,32 +140,29 @@ Screens:
                               BorderStyle: =BorderStyle.Solid
                               BorderThickness: =2
                               Color: =clrTextInverse
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               FontWeight: =FontWeight.Bold
                               Height: =36
-                              LayoutMinWidth: =56
+                              LayoutMinWidth: =64
                               OnSelect: |-
                                 =If(gblRole = "Admin",
                                   Navigate(ScrTemplates, ScreenTransition.None),
-                                  If(gblRole = "QualityManager",
+                                  If(gblRole = "QualityManager" || gblRole = "ProductionManager" || gblRole = "SupervisorOperator" || gblRole = "SupervisorQA",
                                     Navigate(ScrQmDashboard, ScreenTransition.None),
                                     Navigate(ScrDashboard, ScreenTransition.None)))
-                              PaddingBottom: =0
-                              PaddingLeft: =0
-                              PaddingRight: =0
-                              PaddingTop: =0
                               RadiusBottomLeft: =0
                               RadiusBottomRight: =0
                               RadiusTopLeft: =0
                               RadiusTopRight: =0
                               Size: =fntBodyLarge
                               Text: ="BVN"
-                              Width: =56
+                              Width: =64
                         - conInspBrandText:
                             Control: GroupContainer
                             Variant: AutoLayout
                             Properties:
-                              Height: =36
+                              DropShadow: =DropShadow.None
+                              Height: =40
                               LayoutDirection: =LayoutDirection.Vertical
                               LayoutGap: =2
                               LayoutJustifyContent: =LayoutJustifyContent.Center
@@ -173,10 +174,11 @@ Screens:
                                   Control: ModernText
                                   Properties:
                                     AccessibleLabel: ="Online Checklist"
+                                    AlignInContainer: =AlignInContainer.Stretch
                                     Color: =clrTextInverse
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     FontWeight: =FontWeight.Bold
-                                    Height: =16
+                                    Height: =18
                                     PaddingBottom: =0
                                     PaddingLeft: =0
                                     PaddingRight: =0
@@ -188,9 +190,10 @@ Screens:
                                   Control: ModernText
                                   Properties:
                                     AccessibleLabel: ="Quality Control"
+                                    AlignInContainer: =AlignInContainer.Stretch
                                     Color: =clrNavy300
-                                    Font: =Font.'Segoe UI'
-                                    Height: =13
+                                    Font: =Font.'Open Sans'
+                                    Height: =16
                                     PaddingBottom: =0
                                     PaddingLeft: =0
                                     PaddingRight: =0
@@ -204,7 +207,7 @@ Screens:
                         AccessibleLabel: ="Dây chuyền và ca làm việc"
                         AlignInContainer: =AlignInContainer.Center
                         Color: =clrNavy300
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =20
                         LayoutMinWidth: =200
                         PaddingBottom: =0
@@ -221,28 +224,30 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         Fill: =Color.Transparent
                         Height: =8
                         LayoutDirection: =LayoutDirection.Horizontal
                         LayoutMinHeight: =0
                         LayoutMinWidth: =0
-                  - icoInspBell:
-                      Control: Classic/Icon
+                  - btnInspBell:
+                      Control: ModernButton
                       Properties:
                         AccessibleLabel: ="Thông báo, " & gblUnreadCount & " chưa đọc"
+                        AlignInContainer: =AlignInContainer.Center
+                        Appearance: =ButtonAppearance.Transparent
                         Color: =clrTextInverse
+                        Font: =Font.'Open Sans'
                         Height: =szTouchTarget
-                        HoverColor: =clrSelected
-                        HoverFill: =clrNavy800
-                        Icon: =Icon.Bell
+                        Icon: ="Alert"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
+                        LayoutMinWidth: =104
                         OnSelect: |-
                           =UpdateContext({ locNotifOpen: !locNotifOpen })
-                        PaddingBottom: =10
-                        PaddingLeft: =10
-                        PaddingRight: =10
-                        PaddingTop: =10
+                        Size: =fntBody
+                        Text: ="Thông báo"
                         Visible: =gblRole = "Operator" || gblRole = "QA" || gblRole = "SupervisorOperator" || gblRole = "SupervisorQA"
-                        Width: =szTouchTarget
+                        Width: =116
                   - bdgInspUnread:
                       Control: Badge
                       Properties:
@@ -255,7 +260,7 @@ Screens:
                         Height: =26
                         Shape: ='BadgeCanvas.Shape'.Circular
                         ThemeColor: ='BadgeCanvas.ThemeColor'.Danger
-                        Visible: =gblUnreadCount > 0 && icoInspBell.Visible
+                        Visible: =gblUnreadCount > 0 && btnInspBell.Visible
                         Width: =30
                   - avtInspUser:
                       Control: Avatar
@@ -274,11 +279,11 @@ Screens:
                         AlignInContainer: =AlignInContainer.Center
                         Appearance: =ButtonAppearance.Transparent
                         Color: =clrTextInverse
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =If(App.Width < 900, szTouchTarget, 52)
                         LayoutMinWidth: =If(App.Width < 900, 0, 200)
                         OnSelect: |-
-                          =UpdateContext({ locProfileOpen: true, locProfileMsg: "", locDrawerOpen: false })
+                          =UpdateContext({ locProfileOpen: true, locProfileMsg: "", locDrawerOpen: locDrawerOpen && App.Width >= 900 })
                         Size: =fntBody
                         Text: |-
                           =If(App.Width < 900,
@@ -289,6 +294,7 @@ Screens:
                 Control: GroupContainer
                 Variant: AutoLayout
                 Properties:
+                  DropShadow: =DropShadow.None
                   Fill: =clrCanvas
                   FillPortions: =0
                   Height: |-
@@ -302,7 +308,7 @@ Screens:
                   LayoutMinHeight: =0
                   LayoutMinWidth: =0
                   PaddingBottom: =spc8
-                  PaddingLeft: =If(App.Width >= 900, szSidebar + spc16, spc16)
+                  PaddingLeft: =If(App.Width >= 900 && locDrawerOpen, szSidebar + spc16, spc16)
                   PaddingRight: =spc16
                   PaddingTop: =spc8
                   Visible: =gblDraftSaveError <> "" || gblPersistenceError <> ""
@@ -313,6 +319,7 @@ Screens:
                       Properties:
                         BorderColor: =clrWarningBorder
                         BorderThickness: =1
+                        DropShadow: =DropShadow.None
                         Fill: =clrWarningBg
                         FillPortions: =0
                         Height: =84
@@ -335,6 +342,7 @@ Screens:
                             Control: GroupContainer
                             Variant: AutoLayout
                             Properties:
+                              DropShadow: =DropShadow.None
                               LayoutAlignItems: =LayoutAlignItems.Stretch
                               LayoutDirection: =LayoutDirection.Vertical
                               LayoutGap: =spc4
@@ -347,7 +355,7 @@ Screens:
                                     AccessibleLabel: ="Bản nháp chưa được lưu"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     Color: =clrWarningText
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     FontWeight: =FontWeight.Semibold
                                     Height: =22
                                     PaddingBottom: =0
@@ -364,7 +372,7 @@ Screens:
                                     AlignInContainer: =AlignInContainer.Stretch
                                     AutoHeight: =true
                                     Color: =clrWarningText
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     PaddingBottom: =0
                                     PaddingLeft: =0
                                     PaddingRight: =0
@@ -378,7 +386,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               Appearance: =ButtonAppearance.Outline
                               Color: =clrWarningText
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               OnSelect: =Set(gblDraftSaveError, "")
                               Size: =fntBody
@@ -390,6 +398,7 @@ Screens:
                       Properties:
                         BorderColor: =clrDangerBorder
                         BorderThickness: =1
+                        DropShadow: =DropShadow.None
                         Fill: =clrDangerBg
                         FillPortions: =0
                         Height: =104
@@ -414,7 +423,7 @@ Screens:
                               AccessibleLabel: ="Dữ liệu chưa được lưu an toàn"
                               AlignInContainer: =AlignInContainer.Stretch
                               Color: =clrDangerText
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               FontWeight: =FontWeight.Semibold
                               Height: =22
                               PaddingBottom: =0
@@ -431,7 +440,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Stretch
                               AutoHeight: =true
                               Color: =clrDangerText
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               PaddingBottom: =0
                               PaddingLeft: =0
                               PaddingRight: =0
@@ -442,6 +451,7 @@ Screens:
                 Control: GroupContainer
                 Variant: AutoLayout
                 Properties:
+                  DropShadow: =DropShadow.None
                   Fill: =clrCanvas
                   LayoutAlignItems: =LayoutAlignItems.Stretch
                   LayoutDirection: =LayoutDirection.Vertical
@@ -460,7 +470,7 @@ Screens:
                       Properties:
                         BorderColor: =clrBorder
                         BorderThickness: =1
-                        DropShadow: =DropShadow.Semilight
+                        DropShadow: =DropShadow.None
                         Fill: =clrSurface
                         FillPortions: =0
                         Height: =120
@@ -485,7 +495,7 @@ Screens:
                               Align: =Align.Center
                               AlignInContainer: =AlignInContainer.Stretch
                               Color: =clrTextMuted
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =88
                               PaddingBottom: =0
                               PaddingLeft: =0
@@ -499,7 +509,7 @@ Screens:
                       Variant: AutoLayout
                       Properties:
                         BorderStyle: =BorderStyle.None
-                        Fill: =Color.Transparent
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =18 + spc8 + If(App.Width < 1412, 2 * szTouchTarget + spc8, szTouchTarget)
                         LayoutAlignItems: =LayoutAlignItems.Stretch
@@ -515,7 +525,7 @@ Screens:
                               AccessibleLabel: ="Mã phiếu kiểm tra Operator"
                               AlignInContainer: =AlignInContainer.Stretch
                               Color: =clrTextMuted
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               FontWeight: =FontWeight.Semibold
                               Height: =18
                               PaddingBottom: =0
@@ -529,8 +539,7 @@ Screens:
                             Control: GroupContainer
                             Variant: AutoLayout
                             Properties:
-                              BorderStyle: =BorderStyle.None
-                              Fill: =Color.Transparent
+                              DropShadow: =DropShadow.None
                               FillPortions: =0
                               Height: =If(App.Width < 1412, 2 * szTouchTarget + spc8, szTouchTarget)
                               LayoutAlignItems: =LayoutAlignItems.Center
@@ -547,7 +556,7 @@ Screens:
                                     AlignInContainer: =AlignInContainer.Center
                                     Color: =clrNavy900
                                     FillPortions: =1
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     FontWeight: =FontWeight.Bold
                                     Height: =szTouchTarget
                                     LayoutMinWidth: =220
@@ -565,11 +574,11 @@ Screens:
                                     AlignInContainer: =AlignInContainer.Center
                                     Appearance: =ButtonAppearance.Secondary
                                     Color: =clrTextPrimary
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =szTouchTarget
                                     LayoutMinWidth: =180
                                     OnSelect: |-
-                                      =If(!locLocked, Select(btnInspSaveDraft));
+                                      =If(!locLocked, Select(btnInspSaveDraftb));
                                       If(Coalesce(gblInsp.bvnv2_reinspectionround, 1) > 1,
                                         Navigate(ScrNg, ScreenTransition.None),
                                         If(locLocked,
@@ -591,7 +600,7 @@ Screens:
                                     AlignInContainer: =AlignInContainer.Center
                                     Appearance: =ButtonAppearance.Secondary
                                     Color: =clrDangerText
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =szTouchTarget
                                     LayoutMinWidth: =150
                                     OnSelect: |-
@@ -610,7 +619,7 @@ Screens:
                                     AlignInContainer: =AlignInContainer.Center
                                     Appearance: =ButtonAppearance.Secondary
                                     Color: =clrDangerText
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =szTouchTarget
                                     LayoutMinWidth: =190
                                     OnSelect: |-
@@ -634,7 +643,7 @@ Screens:
                       Properties:
                         BorderColor: =clrBorder
                         BorderThickness: =1
-                        DropShadow: =DropShadow.Semilight
+                        DropShadow: =DropShadow.None
                         Fill: =clrSurface
                         FillPortions: =0
                         Height: =If(App.Width < 1132, 150, 108)
@@ -659,7 +668,7 @@ Screens:
                               AccessibleLabel: ="Thông tin sản phẩm của phiếu kiểm tra"
                               AlignInContainer: =AlignInContainer.Stretch
                               Color: =clrTextSecondary
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =If(App.Width < 1132, 90, 48)
                               PaddingBottom: =0
                               PaddingLeft: =0
@@ -678,6 +687,7 @@ Screens:
                             Control: GroupContainer
                             Variant: AutoLayout
                             Properties:
+                              DropShadow: =DropShadow.None
                               FillPortions: =0
                               Height: =26
                               LayoutAlignItems: =LayoutAlignItems.Center
@@ -718,13 +728,14 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: |-
-                          =If(App.Width < 1412,
-                            conInspLeft.Height + spc16 + conInspSide.Height,
-                            Max(conInspLeft.Height, conInspSide.Height))
-                        LayoutAlignItems: =If(App.Width < 1412, LayoutAlignItems.Stretch, LayoutAlignItems.Start)
-                        LayoutDirection: =If(App.Width < 1412, LayoutDirection.Vertical, LayoutDirection.Horizontal)
+                          =If(App.Width < 1132,
+                            conInspLeft.Height + spc16 + conInspSideb.Height,
+                            Max(conInspLeft.Height, conInspSideb.Height))
+                        LayoutAlignItems: =If(App.Width < 1132, LayoutAlignItems.Stretch, LayoutAlignItems.Start)
+                        LayoutDirection: =If(App.Width < 1132, LayoutDirection.Vertical, LayoutDirection.Horizontal)
                         LayoutGap: =spc16
                         LayoutMinHeight: =0
                         LayoutMinWidth: =0
@@ -734,9 +745,10 @@ Screens:
                             Control: GroupContainer
                             Variant: AutoLayout
                             Properties:
-                              AlignInContainer: =If(App.Width < 1412, AlignInContainer.Stretch, AlignInContainer.Start)
-                              FillPortions: =If(App.Width < 1412, 0, 2)
-                              Height: =56 + galInspPoints.AllItemsCount * galInspPoints.TemplateHeight + conInspOverview.Height + 2 * spc12
+                              AlignInContainer: =If(App.Width < 1132, AlignInContainer.Stretch, AlignInContainer.Start)
+                              DropShadow: =DropShadow.None
+                              FillPortions: =If(App.Width < 1132, 0, 2)
+                              Height: =56 + spc12 + galInspPoints.Height + spc12 + conInspOverview.Height
                               LayoutAlignItems: =LayoutAlignItems.Stretch
                               LayoutDirection: =LayoutDirection.Vertical
                               LayoutGap: =spc12
@@ -749,7 +761,7 @@ Screens:
                                   Properties:
                                     BorderColor: =clrBorder
                                     BorderThickness: =1
-                                    DropShadow: =DropShadow.Semilight
+                                    DropShadow: =DropShadow.None
                                     Fill: =clrSurface
                                     FillPortions: =0
                                     Height: =56
@@ -773,7 +785,7 @@ Screens:
                                           AccessibleLabel: ="Tiến độ kiểm tra"
                                           AlignInContainer: =AlignInContainer.Stretch
                                           Color: =clrTextSecondary
-                                          Font: =Font.'Segoe UI'
+                                          Font: =Font.'Open Sans'
                                           FontWeight: =FontWeight.Semibold
                                           Height: =20
                                           PaddingBottom: =0
@@ -801,7 +813,16 @@ Screens:
                                   Properties:
                                     AccessibleLabel: ="Danh sách điểm kiểm tra"
                                     FillPortions: =0
-                                    Height: =Self.AllItemsCount * 260
+                                    Height: |-
+                                      =CountRows(colInspItems) * 150
+                                      + CountRows(Filter(colInspItems As it,
+                                      !IsBlank(it.Description) || !IsBlank(it.'Illustration Image') || !IsBlank(it.'Illustration Data'))) * 96
+                                      + CountRows(Filter(colInspResults, ResultCode = "Fail")) * 210
+                                      + CountRows(Filter(colInspItems As it,
+                                      it.'Photo Required' = 'Photo Required (Checklist Items)'.Yes
+                                      && LookUp(colInspResults, PointCode = it.'Point Code').ResultCode <> ""
+                                      && LookUp(colInspResults, PointCode = it.'Point Code').ResultCode <> "Fail")) * 130
+                                      + CountRows(colInspItems) * 2 * spc8 + spc8
                                     Items: =colInspItems
                                     Selectable: =false
                                     ShowScrollbar: =false
@@ -815,17 +836,18 @@ Screens:
                                         Properties:
                                           BorderColor: =clrBorderSubtle
                                           BorderThickness: =1
+                                          DropShadow: =DropShadow.None
                                           Fill: |-
-                                            =If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail",
+                                            =If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail",
                                               clrDangerBg, clrSurface)
                                           Height: |-
                                             =150
-                                            + If(!IsBlank(ThisItem.bvnv2_description) || !IsBlank(ThisItem.bvnv2_illustrationimage), 96, 0)
+                                            + If(!IsBlank(ThisItem.Description) || !IsBlank(ThisItem.'Illustration Image') || !IsBlank(ThisItem.'Illustration Data'), 96, 0)
                                             + If(
-                                                LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail",
+                                                LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail",
                                                 210,
-                                                If(ThisItem.bvnv2_photorequired = 'Photo Required (Checklist Items)'.Yes
-                                                   && LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode <> "",
+                                                If(ThisItem.'Photo Required' = 'Photo Required (Checklist Items)'.Yes
+                                                   && LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode <> "",
                                                   130, 0))
                                           LayoutAlignItems: =LayoutAlignItems.Stretch
                                           LayoutDirection: =LayoutDirection.Vertical
@@ -844,6 +866,7 @@ Screens:
                                               Control: GroupContainer
                                               Variant: AutoLayout
                                               Properties:
+                                                DropShadow: =DropShadow.None
                                                 FillPortions: =0
                                                 Height: =44
                                                 LayoutAlignItems: =LayoutAlignItems.Center
@@ -855,10 +878,10 @@ Screens:
                                                 - lblInspRowNo:
                                                     Control: ModernText
                                                     Properties:
-                                                      AccessibleLabel: ="Điểm số " & ThisItem.bvnv2_pointno
+                                                      AccessibleLabel: ="Điểm số " & ThisItem.'Point No'
                                                       AlignInContainer: =AlignInContainer.Center
                                                       Color: =clrNavy300
-                                                      Font: =Font.'Segoe UI'
+                                                      Font: =Font.'Open Sans'
                                                       FontWeight: =FontWeight.Bold
                                                       Height: =44
                                                       PaddingBottom: =0
@@ -866,7 +889,7 @@ Screens:
                                                       PaddingRight: =0
                                                       PaddingTop: =0
                                                       Size: =fntH3
-                                                      Text: =Pad2(ThisItem.bvnv2_pointno)
+                                                      Text: =Pad2(ThisItem.'Point No')
                                                       Width: =36
                                                       Wrap: =false
                                                 - conInspRowTitle:
@@ -874,6 +897,7 @@ Screens:
                                                     Variant: AutoLayout
                                                     Properties:
                                                       AlignInContainer: =AlignInContainer.Center
+                                                      DropShadow: =DropShadow.None
                                                       Height: =44
                                                       LayoutAlignItems: =LayoutAlignItems.Stretch
                                                       LayoutDirection: =LayoutDirection.Vertical
@@ -884,10 +908,10 @@ Screens:
                                                       - lblInspRowNameVi:
                                                           Control: ModernText
                                                           Properties:
-                                                            AccessibleLabel: ="Tên điểm kiểm tra " & ThisItem.bvnv2_namevi
+                                                            AccessibleLabel: ="Tên điểm kiểm tra " & ThisItem.'Name VI'
                                                             AlignInContainer: =AlignInContainer.Stretch
                                                             Color: =clrTextPrimary
-                                                            Font: =Font.'Segoe UI'
+                                                            Font: =Font.'Open Sans'
                                                             FontWeight: =FontWeight.Semibold
                                                             Height: =22
                                                             PaddingBottom: =0
@@ -895,22 +919,22 @@ Screens:
                                                             PaddingRight: =0
                                                             PaddingTop: =0
                                                             Size: =fntBodyLarge
-                                                            Text: =ThisItem.bvnv2_namevi
+                                                            Text: =ThisItem.'Name VI'
                                                             Wrap: =false
                                                       - lblInspRowMeta:
                                                           Control: ModernText
                                                           Properties:
-                                                            AccessibleLabel: ="Mã điểm " & ThisItem.bvnv2_pointcode
+                                                            AccessibleLabel: ="Mã điểm " & ThisItem.'Point Code'
                                                             AlignInContainer: =AlignInContainer.Stretch
                                                             Color: =clrTextMuted
-                                                            Font: =Font.'Segoe UI'
+                                                            Font: =Font.'Open Sans'
                                                             Height: =16
                                                             PaddingBottom: =0
                                                             PaddingLeft: =0
                                                             PaddingRight: =0
                                                             PaddingTop: =0
                                                             Size: =fntCaption
-                                                            Text: =ThisItem.bvnv2_pointcode & " · " & Coalesce(ThisItem.bvnv2_nameen, "")
+                                                            Text: =ThisItem.'Point Code' & " · " & Coalesce(ThisItem.'Name EN', "")
                                                             Wrap: =false
                                                 - bdgInspRowPhoto:
                                                     Control: Badge
@@ -923,12 +947,13 @@ Screens:
                                                       FontSize: =fntLabel
                                                       Height: =26
                                                       Shape: ='BadgeCanvas.Shape'.Rounded
-                                                      Visible: =ThisItem.bvnv2_photorequired = 'Photo Required (Checklist Items)'.Yes
+                                                      Visible: =ThisItem.'Photo Required' = 'Photo Required (Checklist Items)'.Yes
                                                       Width: =110
                                           - conInspRowGuide:
                                               Control: GroupContainer
                                               Variant: AutoLayout
                                               Properties:
+                                                DropShadow: =DropShadow.None
                                                 FillPortions: =0
                                                 Height: =88
                                                 LayoutAlignItems: =LayoutAlignItems.Stretch
@@ -936,7 +961,7 @@ Screens:
                                                 LayoutGap: =spc8
                                                 LayoutMinHeight: =0
                                                 LayoutMinWidth: =0
-                                                Visible: =!IsBlank(ThisItem.bvnv2_description) || !IsBlank(ThisItem.bvnv2_illustrationimage)
+                                                Visible: =!IsBlank(ThisItem.Description) || !IsBlank(ThisItem.'Illustration Image') || !IsBlank(ThisItem.'Illustration Data')
                                               Children:
                                                 - imgInspRowGuide:
                                                     Control: Image
@@ -944,21 +969,23 @@ Screens:
                                                       AccessibleLabel: ="Ảnh tiêu chuẩn của điểm kiểm tra"
                                                       AlignInContainer: =AlignInContainer.Center
                                                       Height: =88
-                                                      Image: =ThisItem.bvnv2_illustrationimage
+                                                      Image: =If(!IsBlank(ThisItem.'Illustration Data'), ThisItem.'Illustration Data', ThisItem.'Illustration Image')
+                                                      OnSelect: |-
+                                                        =UpdateContext({ locGvOpen: true, locGvImg: Self.Image })
                                                       RadiusBottomLeft: =radSm
                                                       RadiusBottomRight: =radSm
                                                       RadiusTopLeft: =radSm
                                                       RadiusTopRight: =radSm
-                                                      Visible: =!IsBlank(ThisItem.bvnv2_illustrationimage)
+                                                      Visible: =!IsBlank(ThisItem.'Illustration Image') || !IsBlank(ThisItem.'Illustration Data')
                                                       Width: =120
                                                 - lblInspRowGuide:
                                                     Control: ModernText
                                                     Properties:
-                                                      AccessibleLabel: ="Hướng dẫn kiểm tra điểm " & ThisItem.bvnv2_pointno
+                                                      AccessibleLabel: ="Hướng dẫn kiểm tra điểm " & ThisItem.'Point No'
                                                       AlignInContainer: =AlignInContainer.Stretch
                                                       Color: =clrTextTertiary
                                                       FillPortions: =1
-                                                      Font: =Font.'Segoe UI'
+                                                      Font: =Font.'Open Sans'
                                                       Height: =88
                                                       LayoutMinWidth: =0
                                                       PaddingBottom: =0
@@ -966,11 +993,12 @@ Screens:
                                                       PaddingRight: =0
                                                       PaddingTop: =0
                                                       Size: =fntBody
-                                                      Text: =ThisItem.bvnv2_description
+                                                      Text: =ThisItem.Description
                                           - conInspRowButtons:
                                               Control: GroupContainer
                                               Variant: AutoLayout
                                               Properties:
+                                                DropShadow: =DropShadow.None
                                                 FillPortions: =0
                                                 Height: =52
                                                 LayoutAlignItems: =LayoutAlignItems.Stretch
@@ -982,32 +1010,32 @@ Screens:
                                                 - btnInspRowPass:
                                                     Control: ModernButton
                                                     Properties:
-                                                      AccessibleLabel: =ThisItem.bvnv2_namevi & " · Pass"
+                                                      AccessibleLabel: =ThisItem.'Name VI' & " · Pass"
                                                       AlignInContainer: =AlignInContainer.Center
                                                       Appearance: |-
                                                         =If(
-                                                          LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Pass",
+                                                          LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Pass",
                                                           ButtonAppearance.Primary,
                                                           ButtonAppearance.Outline)
                                                       BasePaletteColor: |-
-                                                        =If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Pass",
+                                                        =If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Pass",
                                                           clrSuccess, clrSurfaceAlt)
                                                       Color: |-
-                                                        =If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Pass",
+                                                        =If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Pass",
                                                           clrTextInverse, clrTextPrimary)
                                                       DisplayMode: =If(locLocked, DisplayMode.Disabled, DisplayMode.Edit)
                                                       FillPortions: =1
-                                                      Font: =Font.'Segoe UI'
+                                                      Font: =Font.'Open Sans'
                                                       FontWeight: =FontWeight.Semibold
                                                       Height: =52
                                                       LayoutMinWidth: =110
                                                       OnSelect: |-
                                                         =With(
-                                                          { row: LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode) },
+                                                          { row: LookUp(colInspResults, PointCode = ThisItem.'Point Code') },
                                                           If(row.ResultCode = "Pass",
                                                             false,
                                                             Patch(colInspResults, row, { ResultCode: "Pass", Note: "" });
-                                                            RemoveIf(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode && Scope = "point")));
+                                                            RemoveIf(colInspPhotos, PointCode = ThisItem.'Point Code' && Scope = "point")));
                                                         UpdateContext({ locDirty: true, locSaveState: "saving", locMsg: "" })
                                                       RadiusBottomLeft: =radMd
                                                       RadiusBottomRight: =radMd
@@ -1018,32 +1046,32 @@ Screens:
                                                 - btnInspRowFail:
                                                     Control: ModernButton
                                                     Properties:
-                                                      AccessibleLabel: =ThisItem.bvnv2_namevi & " · Fail"
+                                                      AccessibleLabel: =ThisItem.'Name VI' & " · Fail"
                                                       AlignInContainer: =AlignInContainer.Center
                                                       Appearance: |-
                                                         =If(
-                                                          LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail",
+                                                          LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail",
                                                           ButtonAppearance.Primary,
                                                           ButtonAppearance.Outline)
                                                       BasePaletteColor: |-
-                                                        =If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail",
+                                                        =If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail",
                                                           clrDanger, clrSurfaceAlt)
                                                       Color: |-
-                                                        =If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail",
+                                                        =If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail",
                                                           clrTextInverse, clrTextPrimary)
                                                       DisplayMode: =If(locLocked, DisplayMode.Disabled, DisplayMode.Edit)
                                                       FillPortions: =1
-                                                      Font: =Font.'Segoe UI'
+                                                      Font: =Font.'Open Sans'
                                                       FontWeight: =FontWeight.Semibold
                                                       Height: =52
                                                       LayoutMinWidth: =110
                                                       OnSelect: |-
                                                         =With(
-                                                          { row: LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode) },
+                                                          { row: LookUp(colInspResults, PointCode = ThisItem.'Point Code') },
                                                           If(row.ResultCode = "Fail",
                                                             false,
                                                             Patch(colInspResults, row, { ResultCode: "Fail", Note: "" });
-                                                            RemoveIf(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode && Scope = "point")));
+                                                            RemoveIf(colInspPhotos, PointCode = ThisItem.'Point Code' && Scope = "point")));
                                                         UpdateContext({ locDirty: true, locSaveState: "saving", locMsg: "" })
                                                       RadiusBottomLeft: =radMd
                                                       RadiusBottomRight: =radMd
@@ -1055,46 +1083,47 @@ Screens:
                                               Control: GroupContainer
                                               Variant: AutoLayout
                                               Properties:
+                                                DropShadow: =DropShadow.None
                                                 FillPortions: =0
-                                                Height: =If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail", 202, 114)
+                                                Height: =If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail", 202, 114)
                                                 LayoutAlignItems: =LayoutAlignItems.Stretch
                                                 LayoutDirection: =LayoutDirection.Vertical
                                                 LayoutGap: =spc8
                                                 LayoutMinHeight: =0
                                                 LayoutMinWidth: =0
                                                 Visible: |-
-                                                  =LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail"
-                                                  || (ThisItem.bvnv2_photorequired = 'Photo Required (Checklist Items)'.Yes
-                                                      && LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode <> "")
+                                                  =LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail"
+                                                  || (ThisItem.'Photo Required' = 'Photo Required (Checklist Items)'.Yes
+                                                      && LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode <> "")
                                               Children:
                                                 - txtInspRowNote:
                                                     Control: ModernTextInput
                                                     Properties:
-                                                      AccessibleLabel: ="Mô tả sai lệch mục " & ThisItem.bvnv2_pointno
+                                                      AccessibleLabel: ="Mô tả sai lệch mục " & ThisItem.'Point No'
                                                       AlignInContainer: =AlignInContainer.Stretch
                                                       Appearance: =Appearance.Outline
                                                       Color: =clrTextPrimary
-                                                      Default: =LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).Note
+                                                      Default: =LookUp(colInspResults, PointCode = ThisItem.'Point Code').Note
                                                       DisplayMode: =If(locLocked, DisplayMode.View, DisplayMode.Edit)
-                                                      Font: =Font.'Segoe UI'
+                                                      Font: =Font.'Open Sans'
                                                       Height: =80
                                                       OnChange: |-
                                                         =Patch(colInspResults,
-                                                          LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode),
+                                                          LookUp(colInspResults, PointCode = ThisItem.'Point Code'),
                                                           { Note: Self.Text });
                                                         UpdateContext({ locDirty: true, locSaveState: "saving" })
                                                       Placeholder: ="Mô tả sai lệch bắt buộc..."
                                                       Size: =fntBody
                                                       TriggerOutput: =TriggerOutput.FocusOut
                                                       Type: =TextInputType.Multiline
-                                                      Visible: =LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail"
+                                                      Visible: =LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail"
                                                 - lblInspRowEvidTitle:
                                                     Control: ModernText
                                                     Properties:
-                                                      AccessibleLabel: ="Yêu cầu ảnh cho mục " & ThisItem.bvnv2_pointno
+                                                      AccessibleLabel: ="Yêu cầu ảnh cho mục " & ThisItem.'Point No'
                                                       AlignInContainer: =AlignInContainer.Stretch
                                                       Color: =clrTextTertiary
-                                                      Font: =Font.'Segoe UI'
+                                                      Font: =Font.'Open Sans'
                                                       FontWeight: =FontWeight.Semibold
                                                       Height: =18
                                                       PaddingBottom: =0
@@ -1103,16 +1132,17 @@ Screens:
                                                       PaddingTop: =0
                                                       Size: =fntLabel
                                                       Text: |-
-                                                        =If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail",
+                                                        =If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail",
                                                           "Ảnh sai lệch bắt buộc", "Ảnh kiểm tra bắt buộc")
                                                         & "  ·  "
-                                                        & CountRows(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point"))
+                                                        & CountRows(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point"))
                                                         & "/" & gblMaxPhotos
                                                       Wrap: =false
                                                 - conInspRowPhotos:
                                                     Control: GroupContainer
                                                     Variant: AutoLayout
                                                     Properties:
+                                                      DropShadow: =DropShadow.None
                                                       FillPortions: =0
                                                       Height: =88
                                                       LayoutAlignItems: =LayoutAlignItems.Center
@@ -1125,10 +1155,11 @@ Screens:
                                                       - medInspRowAdd:
                                                           Control: AddMedia
                                                           Properties:
-                                                            AccessibleLabel: ="Chụp ảnh cho mục " & ThisItem.bvnv2_pointno
+                                                            AccessibleLabel: ="Chụp ảnh cho mục " & ThisItem.'Point No'
                                                             AlignInContainer: =AlignInContainer.Center
                                                             BorderColor: =clrBorder
                                                             BorderThickness: =1
+                                                            ChangePictureText: ="Chụp lại"
                                                             Color: =clrTextPrimary
                                                             DisplayMode: =If(locSaving, DisplayMode.Disabled, DisplayMode.Edit)
                                                             Fill: =clrSurfaceAlt
@@ -1138,25 +1169,26 @@ Screens:
                                                               IfError(
                                                                 With(
                                                                   { r: BVN_EvidenceUpload.Run(
-                                                                         { name: gblInsp.bvnv2_inspectionno & "-" & ThisItem.bvnv2_pointcode & "-"
+                                                                         { name: gblInsp.Name & "-" & ThisItem.'Point Code' & "-"
                                                                              & Text(Now(), "yyyymmddhhmmss") & ".jpg",
                                                                            contentBytes: Self.Media },
-                                                                         Text(gblInsp.bvnv2_inspectionid),
-                                                                         Text(Coalesce(gblInsp.bvnv2_reinspectionround, 1)),
-                                                                         gblInsp.bvnv2_inspectionno,
-                                                                         ThisItem.bvnv2_pointcode,
-                                                                         If(LookUp(colInspResults, PointCode = ThisItem.bvnv2_pointcode).ResultCode = "Fail",
+                                                                         Text(gblInsp.Inspection),
+                                                                         Text(Coalesce(gblInsp.'Reinspection Round', 1)),
+                                                                         gblInsp.Name,
+                                                                         ThisItem.'Point Code',
+                                                                         If(LookUp(colInspResults, PointCode = ThisItem.'Point Code').ResultCode = "Fail",
                                                                            "FailPhoto", "ChecklistPhoto"),
                                                                          gblCurrentUser.bvnv2_employeecode,
-                                                                         { text_6: gblInsp.bvnv2_inspectionno & "|" & ThisItem.bvnv2_pointcode & "|"
-                                                                           & Text(CountRows(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point")) + 1)
+                                                                         { text_6: gblInsp.Name & "|" & ThisItem.'Point Code' & "|"
+                                                                           & Text(CountRows(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point")) + 1)
                                                                            & "-" & Text(Now(), "yymmddhhmmss") }) },
                                                                   If(r.success,
                                                                     Collect(colInspPhotos,
                                                                       { EvidenceId: r.evidenceId,
-                                                                        PointCode: ThisItem.bvnv2_pointcode,
+                                                                        PointCode: ThisItem.'Point Code',
                                                                         Scope: "point",
-                                                                        FilePath: r.filePath });
+                                                                        FilePath: r.filePath,
+                                                                        LocalPhoto: Text(Self.Media) });
                                                                     UpdateContext({ locSaveState: "saved" }),
                                                                     UpdateContext({ locMsg: Coalesce(r.message, "Không thể tải ảnh lên. Hãy thử lại."),
                                                                       locSaveState: "error" }))),
@@ -1166,71 +1198,92 @@ Screens:
                                                             Size: =fntBody
                                                             Text: ="Chụp ảnh"
                                                             UseMobileCamera: =true
-                                                            Visible: =!locLocked && CountRows(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point")) < gblMaxPhotos
+                                                            Visible: =!locLocked && CountRows(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point")) < gblMaxPhotos
                                                             Width: =110
                                                       - imgInspRowP1:
                                                           Control: Image
                                                           Properties:
                                                             AccessibleLabel: ="Ảnh 1"
                                                             AlignInContainer: =AlignInContainer.Center
+                                                            BorderColor: =clrBorder
+                                                            BorderThickness: =1
+                                                            Fill: =clrSurfaceAlt
                                                             Height: =88
                                                             Image: |-
                                                               =With(
-                                                                { t: Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point") },
-                                                                If(CountRows(t) >= 1, Index(t, 1).FilePath))
+                                                                { t: Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point") },
+                                                                If(CountRows(t) >= 1,
+                                                                  With({ r: Index(t, 1) },
+                                                                    If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                             ImagePosition: =ImagePosition.Fill
+                                                            OnSelect: |-
+                                                              =UpdateContext({ locPvOpen: true, locPvScope: "point", locPvPoint: ThisItem.'Point Code', locPvIdx: 1, locPvInk: false })
                                                             RadiusBottomLeft: =radSm
                                                             RadiusBottomRight: =radSm
                                                             RadiusTopLeft: =radSm
                                                             RadiusTopRight: =radSm
-                                                            Visible: =CountRows(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point")) >= 1
+                                                            Visible: =CountRows(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point")) >= 1
                                                             Width: =88
                                                       - imgInspRowP2:
                                                           Control: Image
                                                           Properties:
                                                             AccessibleLabel: ="Ảnh 2"
                                                             AlignInContainer: =AlignInContainer.Center
+                                                            BorderColor: =clrBorder
+                                                            BorderThickness: =1
+                                                            Fill: =clrSurfaceAlt
                                                             Height: =88
                                                             Image: |-
                                                               =With(
-                                                                { t: Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point") },
-                                                                If(CountRows(t) >= 2, Index(t, 2).FilePath))
+                                                                { t: Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point") },
+                                                                If(CountRows(t) >= 2,
+                                                                  With({ r: Index(t, 2) },
+                                                                    If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                             ImagePosition: =ImagePosition.Fill
+                                                            OnSelect: |-
+                                                              =UpdateContext({ locPvOpen: true, locPvScope: "point", locPvPoint: ThisItem.'Point Code', locPvIdx: 2, locPvInk: false })
                                                             RadiusBottomLeft: =radSm
                                                             RadiusBottomRight: =radSm
                                                             RadiusTopLeft: =radSm
                                                             RadiusTopRight: =radSm
-                                                            Visible: =CountRows(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point")) >= 2
+                                                            Visible: =CountRows(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point")) >= 2
                                                             Width: =88
                                                       - imgInspRowP3:
                                                           Control: Image
                                                           Properties:
                                                             AccessibleLabel: ="Ảnh 3"
                                                             AlignInContainer: =AlignInContainer.Center
+                                                            BorderColor: =clrBorder
+                                                            BorderThickness: =1
+                                                            Fill: =clrSurfaceAlt
                                                             Height: =88
                                                             Image: |-
                                                               =With(
-                                                                { t: Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point") },
-                                                                If(CountRows(t) >= 3, Index(t, 3).FilePath))
+                                                                { t: Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point") },
+                                                                If(CountRows(t) >= 3,
+                                                                  With({ r: Index(t, 3) },
+                                                                    If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                             ImagePosition: =ImagePosition.Fill
+                                                            OnSelect: |-
+                                                              =UpdateContext({ locPvOpen: true, locPvScope: "point", locPvPoint: ThisItem.'Point Code', locPvIdx: 3, locPvInk: false })
                                                             RadiusBottomLeft: =radSm
                                                             RadiusBottomRight: =radSm
                                                             RadiusTopLeft: =radSm
                                                             RadiusTopRight: =radSm
-                                                            Visible: =CountRows(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point")) >= 3
+                                                            Visible: =CountRows(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point")) >= 3
                                                             Width: =88
                                                       - btnInspRowPhotoDel:
                                                           Control: ModernButton
                                                           Properties:
-                                                            AccessibleLabel: ="Xóa ảnh cuối của mục " & ThisItem.bvnv2_pointno
+                                                            AccessibleLabel: ="Xóa ảnh cuối của mục " & ThisItem.'Point No'
                                                             AlignInContainer: =AlignInContainer.Center
                                                             Appearance: =ButtonAppearance.Subtle
                                                             Color: =clrDangerText
-                                                            Font: =Font.'Segoe UI'
+                                                            Font: =Font.'Open Sans'
                                                             Height: =88
                                                             OnSelect: |-
                                                               =With(
-                                                                { last: Last(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point")) },
+                                                                { last: Last(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point")) },
                                                                 // GUID() trong vi tu lam mat delegation -> hoan ra bien ngu canh
                                                                 UpdateContext({ locEvDelId: GUID(last.EvidenceId) });
                                                                 Remove(colInspPhotos, last));
@@ -1242,14 +1295,14 @@ Screens:
                                                               UpdateContext({ locDirty: true })
                                                             Size: =fntLabel
                                                             Text: ="Xóa ảnh cuối"
-                                                            Visible: =!locLocked && CountRows(Filter(colInspPhotos, PointCode = ThisItem.bvnv2_pointcode, Scope = "point")) > 0
+                                                            Visible: =!locLocked && CountRows(Filter(colInspPhotos, PointCode = ThisItem.'Point Code', Scope = "point")) > 0
                               - conInspOverview:
                                   Control: GroupContainer
                                   Variant: AutoLayout
                                   Properties:
                                     BorderColor: =clrBorder
                                     BorderThickness: =1
-                                    DropShadow: =DropShadow.Semilight
+                                    DropShadow: =DropShadow.None
                                     Fill: =clrSurface
                                     FillPortions: =0
                                     Height: |-
@@ -1277,7 +1330,7 @@ Screens:
                                           AccessibleLabel: ="Tổng quan sản phẩm"
                                           AlignInContainer: =AlignInContainer.Stretch
                                           Color: =clrTextPrimary
-                                          Font: =Font.'Segoe UI'
+                                          Font: =Font.'Open Sans'
                                           FontWeight: =FontWeight.Bold
                                           Height: =26
                                           PaddingBottom: =0
@@ -1293,7 +1346,7 @@ Screens:
                                           AccessibleLabel: ="Yêu cầu ảnh tổng quan sản phẩm"
                                           AlignInContainer: =AlignInContainer.Stretch
                                           Color: =clrTextMuted
-                                          Font: =Font.'Segoe UI'
+                                          Font: =Font.'Open Sans'
                                           Height: =18
                                           PaddingBottom: =0
                                           PaddingLeft: =0
@@ -1309,6 +1362,7 @@ Screens:
                                         Control: GroupContainer
                                         Variant: AutoLayout
                                         Properties:
+                                          DropShadow: =DropShadow.None
                                           FillPortions: =0
                                           Height: =If(App.Width < 1132, 184, 88)
                                           LayoutDirection: =LayoutDirection.Horizontal
@@ -1324,6 +1378,7 @@ Screens:
                                                 AlignInContainer: =AlignInContainer.Start
                                                 BorderColor: =clrBorder
                                                 BorderThickness: =1
+                                                ChangePictureText: ="Chụp lại"
                                                 Color: =clrTextPrimary
                                                 DisplayMode: =If(locSaving, DisplayMode.Disabled, DisplayMode.Edit)
                                                 Fill: =clrSurfaceAlt
@@ -1333,16 +1388,16 @@ Screens:
                                                   IfError(
                                                     With(
                                                       { r: BVN_EvidenceUpload.Run(
-                                                             { name: gblInsp.bvnv2_inspectionno & "-OVERVIEW-"
+                                                             { name: gblInsp.Name & "-OVERVIEW-"
                                                                  & Text(Now(), "yyyymmddhhmmss") & ".jpg",
                                                                contentBytes: Self.Media },
-                                                             Text(gblInsp.bvnv2_inspectionid),
-                                                             Text(Coalesce(gblInsp.bvnv2_reinspectionround, 1)),
-                                                             gblInsp.bvnv2_inspectionno,
+                                                             Text(gblInsp.Inspection),
+                                                             Text(Coalesce(gblInsp.'Reinspection Round', 1)),
+                                                             gblInsp.Name,
                                                              "",
                                                              "ProductOverview",
                                                              gblCurrentUser.bvnv2_employeecode,
-                                                             { text_6: gblInsp.bvnv2_inspectionno & "|OVERVIEW|"
+                                                             { text_6: gblInsp.Name & "|OVERVIEW|"
                                                                & Text(CountRows(Filter(colInspPhotos, Scope = "overview")) + 1)
                                                                & "-" & Text(Now(), "yymmddhhmmss") }) },
                                                       If(r.success,
@@ -1350,7 +1405,8 @@ Screens:
                                                           { EvidenceId: r.evidenceId,
                                                             PointCode: "",
                                                             Scope: "overview",
-                                                            FilePath: r.filePath });
+                                                            FilePath: r.filePath,
+                                                            LocalPhoto: Text(Self.Media) });
                                                         UpdateContext({ locSaveState: "saved" }),
                                                         UpdateContext({ locMsg: Coalesce(r.message, "Không thể tải ảnh lên. Hãy thử lại."),
                                                           locSaveState: "error" }))),
@@ -1367,12 +1423,19 @@ Screens:
                                               Properties:
                                                 AccessibleLabel: ="Ảnh tổng quan 1"
                                                 AlignInContainer: =AlignInContainer.Start
+                                                BorderColor: =clrBorder
+                                                BorderThickness: =1
+                                                Fill: =clrSurfaceAlt
                                                 Height: =88
                                                 Image: |-
                                                   =With(
                                                     { t: Filter(colInspPhotos, Scope = "overview") },
-                                                    If(CountRows(t) >= 1, Index(t, 1).FilePath))
+                                                    If(CountRows(t) >= 1,
+                                                      With({ r: Index(t, 1) },
+                                                        If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                 ImagePosition: =ImagePosition.Fill
+                                                OnSelect: |-
+                                                  =UpdateContext({ locPvOpen: true, locPvScope: "overview", locPvPoint: "", locPvIdx: 1, locPvInk: false })
                                                 RadiusBottomLeft: =radSm
                                                 RadiusBottomRight: =radSm
                                                 RadiusTopLeft: =radSm
@@ -1384,12 +1447,19 @@ Screens:
                                               Properties:
                                                 AccessibleLabel: ="Ảnh tổng quan 2"
                                                 AlignInContainer: =AlignInContainer.Start
+                                                BorderColor: =clrBorder
+                                                BorderThickness: =1
+                                                Fill: =clrSurfaceAlt
                                                 Height: =88
                                                 Image: |-
                                                   =With(
                                                     { t: Filter(colInspPhotos, Scope = "overview") },
-                                                    If(CountRows(t) >= 2, Index(t, 2).FilePath))
+                                                    If(CountRows(t) >= 2,
+                                                      With({ r: Index(t, 2) },
+                                                        If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                 ImagePosition: =ImagePosition.Fill
+                                                OnSelect: |-
+                                                  =UpdateContext({ locPvOpen: true, locPvScope: "overview", locPvPoint: "", locPvIdx: 2, locPvInk: false })
                                                 RadiusBottomLeft: =radSm
                                                 RadiusBottomRight: =radSm
                                                 RadiusTopLeft: =radSm
@@ -1401,12 +1471,19 @@ Screens:
                                               Properties:
                                                 AccessibleLabel: ="Ảnh tổng quan 3"
                                                 AlignInContainer: =AlignInContainer.Start
+                                                BorderColor: =clrBorder
+                                                BorderThickness: =1
+                                                Fill: =clrSurfaceAlt
                                                 Height: =88
                                                 Image: |-
                                                   =With(
                                                     { t: Filter(colInspPhotos, Scope = "overview") },
-                                                    If(CountRows(t) >= 3, Index(t, 3).FilePath))
+                                                    If(CountRows(t) >= 3,
+                                                      With({ r: Index(t, 3) },
+                                                        If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                 ImagePosition: =ImagePosition.Fill
+                                                OnSelect: |-
+                                                  =UpdateContext({ locPvOpen: true, locPvScope: "overview", locPvPoint: "", locPvIdx: 3, locPvInk: false })
                                                 RadiusBottomLeft: =radSm
                                                 RadiusBottomRight: =radSm
                                                 RadiusTopLeft: =radSm
@@ -1418,12 +1495,19 @@ Screens:
                                               Properties:
                                                 AccessibleLabel: ="Ảnh tổng quan 4"
                                                 AlignInContainer: =AlignInContainer.Start
+                                                BorderColor: =clrBorder
+                                                BorderThickness: =1
+                                                Fill: =clrSurfaceAlt
                                                 Height: =88
                                                 Image: |-
                                                   =With(
                                                     { t: Filter(colInspPhotos, Scope = "overview") },
-                                                    If(CountRows(t) >= 4, Index(t, 4).FilePath))
+                                                    If(CountRows(t) >= 4,
+                                                      With({ r: Index(t, 4) },
+                                                        If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                 ImagePosition: =ImagePosition.Fill
+                                                OnSelect: |-
+                                                  =UpdateContext({ locPvOpen: true, locPvScope: "overview", locPvPoint: "", locPvIdx: 4, locPvInk: false })
                                                 RadiusBottomLeft: =radSm
                                                 RadiusBottomRight: =radSm
                                                 RadiusTopLeft: =radSm
@@ -1435,12 +1519,19 @@ Screens:
                                               Properties:
                                                 AccessibleLabel: ="Ảnh tổng quan 5"
                                                 AlignInContainer: =AlignInContainer.Start
+                                                BorderColor: =clrBorder
+                                                BorderThickness: =1
+                                                Fill: =clrSurfaceAlt
                                                 Height: =88
                                                 Image: |-
                                                   =With(
                                                     { t: Filter(colInspPhotos, Scope = "overview") },
-                                                    If(CountRows(t) >= 5, Index(t, 5).FilePath))
+                                                    If(CountRows(t) >= 5,
+                                                      With({ r: Index(t, 5) },
+                                                        If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                 ImagePosition: =ImagePosition.Fill
+                                                OnSelect: |-
+                                                  =UpdateContext({ locPvOpen: true, locPvScope: "overview", locPvPoint: "", locPvIdx: 5, locPvInk: false })
                                                 RadiusBottomLeft: =radSm
                                                 RadiusBottomRight: =radSm
                                                 RadiusTopLeft: =radSm
@@ -1452,12 +1543,19 @@ Screens:
                                               Properties:
                                                 AccessibleLabel: ="Ảnh tổng quan 6"
                                                 AlignInContainer: =AlignInContainer.Start
+                                                BorderColor: =clrBorder
+                                                BorderThickness: =1
+                                                Fill: =clrSurfaceAlt
                                                 Height: =88
                                                 Image: |-
                                                   =With(
                                                     { t: Filter(colInspPhotos, Scope = "overview") },
-                                                    If(CountRows(t) >= 6, Index(t, 6).FilePath))
+                                                    If(CountRows(t) >= 6,
+                                                      With({ r: Index(t, 6) },
+                                                        If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
                                                 ImagePosition: =ImagePosition.Fill
+                                                OnSelect: |-
+                                                  =UpdateContext({ locPvOpen: true, locPvScope: "overview", locPvPoint: "", locPvIdx: 6, locPvInk: false })
                                                 RadiusBottomLeft: =radSm
                                                 RadiusBottomRight: =radSm
                                                 RadiusTopLeft: =radSm
@@ -1471,7 +1569,7 @@ Screens:
                                                 AlignInContainer: =AlignInContainer.Start
                                                 Appearance: =ButtonAppearance.Subtle
                                                 Color: =clrDangerText
-                                                Font: =Font.'Segoe UI'
+                                                Font: =Font.'Open Sans'
                                                 Height: =88
                                                 OnSelect: |-
                                                   =With(
@@ -1494,7 +1592,7 @@ Screens:
                                           AccessibleLabel: ="Phiếu này không có ảnh tổng quan sản phẩm"
                                           AlignInContainer: =AlignInContainer.Stretch
                                           Color: =clrTextMuted
-                                          Font: =Font.'Segoe UI'
+                                          Font: =Font.'Open Sans'
                                           Height: =20
                                           PaddingBottom: =0
                                           PaddingLeft: =0
@@ -1504,23 +1602,27 @@ Screens:
                                           Text: ="Phiếu này không có ảnh tổng quan sản phẩm."
                                           Visible: =locLocked && CountRows(Filter(colInspPhotos, Scope = "overview")) = 0
                                           Wrap: =false
-                        - conInspSide:
+                        - conInspSideb:
                             Control: GroupContainer
                             Variant: AutoLayout
                             Properties:
-                              AlignInContainer: =If(App.Width < 1412, AlignInContainer.Stretch, AlignInContainer.Start)
+                              AlignInContainer: =If(App.Width < 1132, AlignInContainer.Stretch, AlignInContainer.Start)
                               BorderColor: =clrBorder
                               BorderThickness: =1
-                              DropShadow: =DropShadow.Semilight
+                              DropShadow: =DropShadow.None
                               Fill: =clrSurface
-                              FillPortions: =If(App.Width < 1412, 0, 1)
-                              Height: =360
+                              FillPortions: =If(App.Width < 1132, 0, 1)
+                              Height: |-
+                                =2 * spc16 + 33 + spc12 + 56 + spc12 + 28
+                                + If(!locLocked, 3 * spc12 + 18 + 2 * szTouchTarget,
+                                    spc12 + 44)
+                                + If(locMsg <> "", spc12 + 56, 0)
+                                + If(btnInspNextb.Visible, spc12 + szTouchTarget, 0)
                               LayoutAlignItems: =LayoutAlignItems.Stretch
                               LayoutDirection: =LayoutDirection.Vertical
                               LayoutGap: =spc12
                               LayoutMinHeight: =0
                               LayoutMinWidth: =300
-                              LayoutOverflowY: =LayoutOverflow.Scroll
                               PaddingBottom: =spc16
                               PaddingLeft: =spc16
                               PaddingRight: =spc16
@@ -1530,15 +1632,15 @@ Screens:
                               RadiusTopLeft: =radLg
                               RadiusTopRight: =radLg
                             Children:
-                              - lblInspSideTitle:
+                              - lblInspSideTitleb:
                                   Control: ModernText
                                   Properties:
                                     AccessibleLabel: ="Tóm tắt phiếu"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     Color: =clrTextPrimary
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     FontWeight: =FontWeight.Bold
-                                    Height: =26
+                                    Height: =33
                                     PaddingBottom: =0
                                     PaddingLeft: =0
                                     PaddingRight: =0
@@ -1546,15 +1648,15 @@ Screens:
                                     Size: =fntH3
                                     Text: ="Tóm tắt phiếu"
                                     Wrap: =false
-                              - lblInspSideScore:
+                              - lblInspSideScoreb:
                                   Control: ModernText
                                   Properties:
                                     AccessibleLabel: ="Số điểm đã kiểm tra trên tổng số điểm"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     Color: =clrNavy900
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     FontWeight: =FontWeight.Bold
-                                    Height: =46
+                                    Height: =56
                                     PaddingBottom: =0
                                     PaddingLeft: =0
                                     PaddingRight: =0
@@ -1562,14 +1664,14 @@ Screens:
                                     Size: =fntH1
                                     Text: =Pad2(CountRows(Filter(colInspResults, ResultCode <> ""))) & " / " & Pad2(CountRows(colInspResults))
                                     Wrap: =false
-                              - lblInspSideCounts:
+                              - lblInspSideCountsb:
                                   Control: ModernText
                                   Properties:
                                     AccessibleLabel: ="Số điểm Pass và Fail"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     Color: =clrTextSecondary
-                                    Font: =Font.'Segoe UI'
-                                    Height: =22
+                                    Font: =Font.'Open Sans'
+                                    Height: =28
                                     PaddingBottom: =0
                                     PaddingLeft: =0
                                     PaddingRight: =0
@@ -1577,30 +1679,30 @@ Screens:
                                     Size: =fntBodyLarge
                                     Text: ="Pass " & CountRows(Filter(colInspResults, ResultCode = "Pass")) & "   ·   Fail " & CountRows(Filter(colInspResults, ResultCode = "Fail"))
                                     Wrap: =false
-                              - lblInspSideSigned:
+                              - lblInspSideSignedb:
                                   Control: ModernText
                                   Properties:
-                                    AccessibleLabel: ="Thông tin xác nhận Operator"
+                                    AccessibleLabel: ="Thông tin chữ ký Operator"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     Color: =clrSuccessText
-                                    Font: =Font.'Segoe UI'
-                                    Height: =40
+                                    Font: =Font.'Open Sans'
+                                    Height: =44
                                     PaddingBottom: =0
                                     PaddingLeft: =0
                                     PaddingRight: =0
                                     PaddingTop: =0
                                     Size: =fntBody
                                     Text: |-
-                                      ="✓ Đã xác nhận bởi " & Coalesce(gblInsp.bvnv2_InspectorId.bvnv2_employeecode, "—")
+                                      ="✓ Đã ký bởi " & Coalesce(gblInsp.bvnv2_InspectorId.bvnv2_employeecode, "—")
                                       & Char(10) & Vn(gblInsp.bvnv2_operatorsignedat)
                                     Visible: =locLocked
-                              - lblInspSaveState:
+                              - lblInspSaveStateb:
                                   Control: ModernText
                                   Properties:
                                     AccessibleLabel: ="Trạng thái lưu bản nháp"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     Color: =Switch(locSaveState, "saved", clrSuccessText, "saving", clrTextMuted, clrDangerText)
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =18
                                     PaddingBottom: =0
                                     PaddingLeft: =0
@@ -1610,14 +1712,14 @@ Screens:
                                     Text: =Switch(locSaveState, "saved", "Đã lưu tự động", "saving", "Đang tự lưu…", "Không thể lưu bản nháp")
                                     Visible: =!locLocked
                                     Wrap: =false
-                              - btnInspSaveDraft:
+                              - btnInspSaveDraftb:
                                   Control: ModernButton
                                   Properties:
                                     AccessibleLabel: ="Lưu bản nháp"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     Appearance: =ButtonAppearance.Secondary
                                     Color: =clrTextPrimary
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =szTouchTarget
                                     OnSelect: |-
                                       =UpdateContext({ locSaving: true });
@@ -1625,12 +1727,12 @@ Screens:
                                         Patch('Inspection Results',
                                           Coalesce(
                                             LookUp('Inspection Results',
-                                              bvnv2_InspectionId.bvnv2_inspectionid = gblInsp.bvnv2_inspectionid
+                                              bvnv2_InspectionId.Inspection = gblInsp.Inspection
                                               && bvnv2_pointcode = r.PointCode),
                                             Defaults('Inspection Results')),
                                           {
                                             bvnv2_InspectionId: gblInsp,
-                                            bvnv2_resultcode: gblInsp.bvnv2_inspectionno & "-" & r.PointCode,
+                                            bvnv2_resultcode: gblInsp.Name & "-" & r.PointCode,
                                             bvnv2_pointcode: r.PointCode,
                                             bvnv2_pointno: r.PointNo,
                                             bvnv2_note: r.Note,
@@ -1655,15 +1757,15 @@ Screens:
                                     Text: ="Lưu bản nháp"
                                     Visible: =!locLocked
                                     Width: =Parent.Width
-                              - btnInspSign:
+                              - btnInspSignb:
                                   Control: ModernButton
                                   Properties:
-                                    AccessibleLabel: ="Xác nhận và gửi phiếu kiểm tra"
+                                    AccessibleLabel: ="Ký và gửi phiếu kiểm tra"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     BasePaletteColor: =clrNavy800
                                     Color: =clrTextInverse
                                     DisplayMode: =If(locSaving || gblPersistenceError <> "", DisplayMode.Disabled, DisplayMode.Edit)
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     FontWeight: =FontWeight.Semibold
                                     Height: =szTouchTarget
                                     OnSelect: |-
@@ -1671,7 +1773,7 @@ Screens:
                                         {
                                           err:
                                             If(gblPersistenceError <> "",
-                                              "Dữ liệu và ảnh chưa được lưu an toàn. Hãy khắc phục lỗi lưu trước khi xác nhận và gửi.",
+                                              "Dữ liệu và ảnh chưa được lưu an toàn. Hãy khắc phục lỗi lưu trước khi ký gửi.",
                                               !IsBlank(First(Filter(colInspResults, ResultCode = "")).PointCode),
                                               "Mục " & First(Filter(colInspResults, ResultCode = "")).PointNo & ": chưa chọn kết quả",
                                               !IsBlank(First(Filter(colInspResults, ResultCode = "Fail" && Trim(Note) = "")).PointCode),
@@ -1682,13 +1784,13 @@ Screens:
                                                 && CountRows(Filter(colInspPhotos, PointCode = r.PointCode, Scope = "point")) = 0)).PointNo
                                                 & ": Fail bắt buộc phải có ít nhất 1 ảnh",
                                               !IsBlank(First(Filter(colInspItems,
-                                                bvnv2_photorequired = 'Photo Required (Checklist Items)'.Yes
-                                                && LookUp(colInspResults, PointCode = bvnv2_pointcode).ResultCode = "Pass"
-                                                && CountRows(Filter(colInspPhotos, PointCode = bvnv2_pointcode, Scope = "point")) = 0)).bvnv2_pointcode),
+                                                'Photo Required' = 'Photo Required (Checklist Items)'.Yes
+                                                && LookUp(colInspResults, PointCode = 'Point Code').ResultCode = "Pass"
+                                                && CountRows(Filter(colInspPhotos, PointCode = 'Point Code', Scope = "point")) = 0)).'Point Code'),
                                               "Mục " & First(Filter(colInspItems,
-                                                bvnv2_photorequired = 'Photo Required (Checklist Items)'.Yes
-                                                && LookUp(colInspResults, PointCode = bvnv2_pointcode).ResultCode = "Pass"
-                                                && CountRows(Filter(colInspPhotos, PointCode = bvnv2_pointcode, Scope = "point")) = 0)).bvnv2_pointno
+                                                'Photo Required' = 'Photo Required (Checklist Items)'.Yes
+                                                && LookUp(colInspResults, PointCode = 'Point Code').ResultCode = "Pass"
+                                                && CountRows(Filter(colInspPhotos, PointCode = 'Point Code', Scope = "point")) = 0)).'Point No'
                                                 & ": bắt buộc phải có ít nhất 1 ảnh",
                                               CountRows(Filter(colInspPhotos, Scope = "overview")) = 0,
                                               "Tổng quan sản phẩm: bắt buộc phải có ít nhất 1 ảnh",
@@ -1698,17 +1800,17 @@ Screens:
                                         },
                                         If(err <> "",
                                           UpdateContext({ locMsg: err }),
-                                          Select(btnInspSaveDraft);
+                                          Select(btnInspSaveDraftb);
                                           UpdateContext({ locSigOpen: true, locMsg: "" })))
                                     RadiusBottomLeft: =radMd
                                     RadiusBottomRight: =radMd
                                     RadiusTopLeft: =radMd
                                     RadiusTopRight: =radMd
                                     Size: =fntBody
-                                    Text: ="Xác nhận và gửi"
+                                    Text: ="Ký và gửi"
                                     Visible: =!locLocked
                                     Width: =Parent.Width
-                              - lblInspMsg:
+                              - lblInspMsgb:
                                   Control: ModernText
                                   Properties:
                                     AccessibleLabel: ="Thông báo của phiếu kiểm tra"
@@ -1727,7 +1829,7 @@ Screens:
                                         StartsWith(locMsg, "Đã") || IsMatch(locMsg, "Kết quả đồng nhất"),
                                         clrSuccessBg,
                                         clrWarningBg)
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =56
                                     PaddingBottom: =spc8
                                     PaddingLeft: =spc8
@@ -1740,14 +1842,14 @@ Screens:
                                     Size: =fntBody
                                     Text: =locMsg
                                     Visible: =locMsg <> ""
-                              - btnInspNext:
+                              - btnInspNextb:
                                   Control: ModernButton
                                   Properties:
                                     AccessibleLabel: ="Kiểm tra sản phẩm tiếp theo"
                                     AlignInContainer: =AlignInContainer.Stretch
                                     BasePaletteColor: =clrNavy800
                                     Color: =clrTextInverse
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =szTouchTarget
                                     OnSelect: |-
                                       =Set(gblCtxRepeatFromId, Text(gblInsp.bvnv2_inspectionid));
@@ -1764,6 +1866,7 @@ Screens:
           Control: GroupContainer
           Variant: AutoLayout
           Properties:
+            DropShadow: =DropShadow.None
             Fill: =Color.Transparent
             Height: =Parent.Height - If(App.Width < 640, szTopbarCompact, szTopbar)
             LayoutAlignItems: =LayoutAlignItems.Stretch
@@ -1794,6 +1897,7 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =56
                         LayoutAlignItems: =LayoutAlignItems.Center
@@ -1820,7 +1924,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               Color: =clrTextInverse
                               FillPortions: =1
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =40
                               LayoutMinWidth: =0
                               PaddingBottom: =0
@@ -1829,651 +1933,286 @@ Screens:
                               PaddingTop: =0
                               Size: =fntBody
                               Text: =gblCurrentUser.bvnv2_fullname & Char(10) & RoleLabel(gblRole)
-                  - conInspNavDashboardRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                  - btnInspNavDashboard:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Tổng quan"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="Home"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          If(gblRole = "QualityManager" || gblRole = "ProductionManager" || gblRole = "SupervisorOperator" || gblRole = "SupervisorQA",
+                            Navigate(ScrQmDashboard, ScreenTransition.None),
+                            Navigate(ScrDashboard, ScreenTransition.None))
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Tổng quan"
                         Visible: =CanSeeMenu(gblRole, "dashboard")
-                      Children:
-                        - icoInspNavDashboard:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.Home
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                If(gblRole = "QualityManager",
-                                  Navigate(ScrQmDashboard, ScreenTransition.None),
-                                  Navigate(ScrDashboard, ScreenTransition.None))
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavDashboard:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                If(gblRole = "QualityManager",
-                                  Navigate(ScrQmDashboard, ScreenTransition.None),
-                                  Navigate(ScrDashboard, ScreenTransition.None))
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Tổng quan"
-                  - conInspNavNewRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavNew:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy700
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Kiểm tra"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrAccent
+                        Color: =clrTextInverse
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =szTouchTarget
+                        Icon: ="Add"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrNew, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Kiểm tra"
                         Visible: =CanSeeMenu(gblRole, "new")
-                      Children:
-                        - icoInspNavNew:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrNavy800
-                              Fill: =clrSelected
-                              Height: =22
-                              Icon: =Icon.Add
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrNew, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavNew:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrTextInverse
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrNew, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Kiểm tra"
-                  - conInspNavQaQueueRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavQaQueue:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Kiểm tra QA"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="Target"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrQaQueue, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Kiểm tra QA"
                         Visible: =CanSeeMenu(gblRole, "qa-queue")
-                      Children:
-                        - icoInspNavQaQueue:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.Waypoint
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrQaQueue, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavQaQueue:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrQaQueue, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Kiểm tra QA"
-                  - conInspNavApprovalRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavApproval:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Xác nhận phiếu"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="Checkmark"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrApproval, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Xác nhận phiếu"
                         Visible: =CanSeeMenu(gblRole, "approval")
-                      Children:
-                        - icoInspNavApproval:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.Check
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrApproval, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavApproval:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrApproval, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Xác nhận phiếu"
-                  - conInspNavNotificationsRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavNotifications:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Thông báo"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="Alert"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrNotifications, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Thông báo"
                         Visible: =CanSeeMenu(gblRole, "notifications")
-                      Children:
-                        - icoInspNavNotifications:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.Bell
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrNotifications, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavNotifications:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrNotifications, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Thông báo"
-                  - conInspNavHistoryRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavHistory:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Lịch sử"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="History"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrHistory, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Lịch sử"
                         Visible: =CanSeeMenu(gblRole, "history")
-                      Children:
-                        - icoInspNavHistory:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.History
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrHistory, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavHistory:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrHistory, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Lịch sử"
-                  - conInspNavReportsRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavReports:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Báo cáo"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="DataBarVertical"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrReports, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Báo cáo"
                         Visible: =CanSeeMenu(gblRole, "reports")
-                      Children:
-                        - icoInspNavReports:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.TrendingUpwards
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrReports, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavReports:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrReports, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Báo cáo"
-                  - conInspNavTemplatesRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavTemplates:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Mẫu checklist"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="TextBulletListSquare"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrTemplates, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Mẫu checklist"
                         Visible: =CanSeeMenu(gblRole, "templates")
-                      Children:
-                        - icoInspNavTemplates:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.Items
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrTemplates, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavTemplates:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrTemplates, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Mẫu checklist"
-                  - conInspNavAdminRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                        Width: =Parent.Width
+                  - btnInspNavAdmin:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Quản trị"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BasePaletteColor: =clrNavy900
+                        Color: =clrNavy300
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Normal
+                        Height: =szTouchTarget
+                        Icon: ="Settings"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Navigate(ScrAdmin, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
+                        Size: =fntBody
+                        Text: ="Quản trị"
                         Visible: =CanSeeMenu(gblRole, "admin")
-                      Children:
-                        - icoInspNavAdmin:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.Settings
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrAdmin, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspNavAdmin:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Navigate(ScrAdmin, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Quản trị"
+                        Width: =Parent.Width
                   - conInspDrawerSpacer:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         Fill: =Color.Transparent
                         LayoutAlignItems: =LayoutAlignItems.Stretch
                         LayoutDirection: =LayoutDirection.Vertical
                         LayoutMinHeight: =0
                         LayoutMinWidth: =0
-                  - conInspDrawerLogoutRow:
-                      Control: GroupContainer
-                      Variant: AutoLayout
+                  - btnInspDrawerLogout:
+                      Control: ModernButton
                       Properties:
-                        Fill: =clrNavy900
-                        FillPortions: =0
-                        Height: =szInput
-                        LayoutAlignItems: =LayoutAlignItems.Center
-                        LayoutDirection: =LayoutDirection.Horizontal
-                        LayoutGap: =spc12
-                        LayoutMinHeight: =0
+                        AccessibleLabel: ="Đăng xuất"
+                        Align: =Align.Left
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Appearance: =ButtonAppearance.Outline
+                        BorderColor: =clrNavy700
+                        BorderStyle: =BorderStyle.Solid
+                        BorderThickness: =1
+                        Color: =clrTextInverse
+                        Font: =Font.'Open Sans'
+                        Height: =szTouchTarget
+                        Icon: ="SignOut"
+                        Layout: ='ButtonCanvas.Layout'.IconBefore
                         LayoutMinWidth: =0
+                        OnSelect: |-
+                          =UpdateContext({ locDrawerOpen: false });
+                          Set(gblSignedIn, false);
+                          Set(gblRole, "");
+                          Set(gblUserId, "");
+                          Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
+                          Set(gblLineName, "");
+                          Set(gblShiftName, "");
+                          Set(gblUnreadCount, 0);
+                          Navigate(ScrLogin, ScreenTransition.None)
                         PaddingLeft: =spc12
-                        PaddingRight: =spc8
                         RadiusBottomLeft: =radMd
                         RadiusBottomRight: =radMd
                         RadiusTopLeft: =radMd
                         RadiusTopRight: =radMd
-                      Children:
-                        - icoInspDrawerLogout:
-                            Control: Classic/Icon
-                            Properties:
-                              Color: =clrSelected
-                              Fill: =clrNavy800
-                              Height: =22
-                              Icon: =Icon.Leave
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Set(gblSignedIn, false);
-                                Set(gblRole, "");
-                                Set(gblUserId, "");
-                                Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
-                                Set(gblLineName, "");
-                                Set(gblShiftName, "");
-                                Set(gblUnreadCount, 0);
-                                Navigate(ScrLogin, ScreenTransition.None)
-                              PaddingBottom: =3
-                              PaddingLeft: =3
-                              PaddingRight: =3
-                              PaddingTop: =3
-                              Width: =22
-                        - btnInspDrawerLogout:
-                            Control: Classic/Button
-                            Properties:
-                              Align: =Align.Left
-                              BorderStyle: =BorderStyle.None
-                              BorderThickness: =0
-                              Color: =clrBorder
-                              Fill: =RGBA(0, 0, 0, 0)
-                              FillPortions: =1
-                              Font: =Font.'Segoe UI'
-                              FontWeight: =FontWeight.Normal
-                              Height: =szTouchTarget
-                              HoverColor: =clrTextInverse
-                              HoverFill: =RGBA(255, 255, 255, 0.08)
-                              LayoutMinWidth: =0
-                              OnSelect: |-
-                                =UpdateContext({ locDrawerOpen: false });
-                                Set(gblSignedIn, false);
-                                Set(gblRole, "");
-                                Set(gblUserId, "");
-                                Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
-                                Set(gblLineName, "");
-                                Set(gblShiftName, "");
-                                Set(gblUnreadCount, 0);
-                                Navigate(ScrLogin, ScreenTransition.None)
-                              PaddingLeft: =0
-                              PressedColor: =clrTextInverse
-                              PressedFill: =RGBA(255, 255, 255, 0.14)
-                              RadiusBottomLeft: =radMd
-                              RadiusBottomRight: =radMd
-                              RadiusTopLeft: =radMd
-                              RadiusTopRight: =radMd
-                              Size: =fntBody
-                              Text: ="Đăng xuất"
+                        Size: =fntBody
+                        Text: ="Đăng xuất"
+                        Width: =Parent.Width
             - recInspDrawerShade:
                 Control: Rectangle
                 Properties:
@@ -2489,6 +2228,7 @@ Screens:
           Control: GroupContainer
           Variant: AutoLayout
           Properties:
+            DropShadow: =DropShadow.None
             Fill: =clrOverlay
             Height: =Parent.Height
             LayoutAlignItems: =LayoutAlignItems.Center
@@ -2530,7 +2270,7 @@ Screens:
                         AccessibleLabel: ="Thông tin cá nhân"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Bold
                         Height: =26
                         PaddingBottom: =0
@@ -2544,6 +2284,7 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =52
                         LayoutAlignItems: =LayoutAlignItems.Center
@@ -2569,7 +2310,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               Color: =clrTextPrimary
                               FillPortions: =1
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               FontWeight: =FontWeight.Semibold
                               Height: =48
                               LayoutMinWidth: =0
@@ -2588,7 +2329,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         AutoHeight: =true
                         Color: =clrTextSecondary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         PaddingBottom: =0
                         PaddingLeft: =0
                         PaddingRight: =0
@@ -2606,7 +2347,7 @@ Screens:
                         AccessibleLabel: ="Đổi mật khẩu nội bộ"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Semibold
                         Height: =22
                         PaddingBottom: =0
@@ -2623,7 +2364,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         Appearance: =Appearance.Outline
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =szInput
                         Placeholder: ="Mật khẩu hiện tại *"
                         Size: =fntBody
@@ -2635,7 +2376,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         Appearance: =Appearance.Outline
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =szInput
                         Placeholder: ="Mật khẩu mới * (tối thiểu 6 ký tự)"
                         Size: =fntBody
@@ -2647,7 +2388,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         Appearance: =Appearance.Outline
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =szInput
                         Placeholder: ="Xác nhận mật khẩu mới *"
                         Size: =fntBody
@@ -2659,7 +2400,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         AutoHeight: =true
                         Color: =If(StartsWith(locProfileMsg, "Đã"), clrSuccessText, clrDangerText)
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         PaddingBottom: =0
                         PaddingLeft: =0
                         PaddingRight: =0
@@ -2671,6 +2412,7 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =szTouchTarget
                         LayoutAlignItems: =LayoutAlignItems.Center
@@ -2687,7 +2429,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               Appearance: =ButtonAppearance.Secondary
                               Color: =clrTextPrimary
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               OnSelect: |-
                                 =UpdateContext({ locProfileOpen: false, locProfileMsg: "" })
@@ -2704,7 +2446,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               BasePaletteColor: =clrNavy800
                               Color: =clrTextInverse
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               LayoutMinWidth: =168
                               OnSelect: |-
@@ -2731,6 +2473,7 @@ Screens:
           Control: GroupContainer
           Variant: AutoLayout
           Properties:
+            DropShadow: =DropShadow.None
             Fill: =clrOverlay
             Height: =Parent.Height
             LayoutAlignItems: =LayoutAlignItems.End
@@ -2769,6 +2512,7 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =szTouchTarget
                         LayoutAlignItems: =LayoutAlignItems.Center
@@ -2784,7 +2528,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               Color: =clrTextPrimary
                               FillPortions: =1
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               FontWeight: =FontWeight.Bold
                               Height: =szTouchTarget
                               LayoutMinWidth: =0
@@ -2802,7 +2546,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               Appearance: =ButtonAppearance.Subtle
                               Color: =clrAccentStrong
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               LayoutMinWidth: =180
                               OnSelect: |-
@@ -2839,6 +2583,7 @@ Screens:
                             Control: GroupContainer
                             Variant: AutoLayout
                             Properties:
+                              DropShadow: =DropShadow.None
                               Fill: =If(ThisItem.statuscode = 'Status Reason (BVN App Notifications)'.Unread, clrNavy50, clrSurface)
                               Height: =Parent.TemplateHeight
                               LayoutAlignItems: =LayoutAlignItems.Center
@@ -2854,6 +2599,7 @@ Screens:
                                   Control: GroupContainer
                                   Variant: AutoLayout
                                   Properties:
+                                    DropShadow: =DropShadow.None
                                     LayoutAlignItems: =LayoutAlignItems.Stretch
                                     LayoutDirection: =LayoutDirection.Vertical
                                     LayoutGap: =spc4
@@ -2866,7 +2612,7 @@ Screens:
                                           AccessibleLabel: ="Tiêu đề thông báo " & ThisItem.bvnv2_title
                                           AlignInContainer: =AlignInContainer.Stretch
                                           Color: =clrTextPrimary
-                                          Font: =Font.'Segoe UI'
+                                          Font: =Font.'Open Sans'
                                           FontWeight: =FontWeight.Semibold
                                           Height: =18
                                           PaddingBottom: =0
@@ -2882,7 +2628,7 @@ Screens:
                                           AccessibleLabel: ="Nội dung thông báo"
                                           AlignInContainer: =AlignInContainer.Stretch
                                           Color: =clrTextMuted
-                                          Font: =Font.'Segoe UI'
+                                          Font: =Font.'Open Sans'
                                           Height: =40
                                           PaddingBottom: =0
                                           PaddingLeft: =0
@@ -2901,7 +2647,7 @@ Screens:
                                     AlignInContainer: =AlignInContainer.Center
                                     Appearance: =ButtonAppearance.Subtle
                                     Color: =clrAccentStrong
-                                    Font: =Font.'Segoe UI'
+                                    Font: =Font.'Open Sans'
                                     Height: =szTouchTarget
                                     OnSelect: |-
                                       =Patch('BVN App Notifications', ThisItem,
@@ -2926,6 +2672,17 @@ Screens:
                                     Size: =fntBody
                                     Text: ="→"
                                     Width: =44
+                        - recInspNotifListHover:
+                            Control: Rectangle
+                            Properties:
+                              AccessibleLabel: ="Mở thông báo " & ThisItem.bvnv2_title
+                              BorderStyle: =BorderStyle.None
+                              Fill: =Color.Transparent
+                              Height: =Parent.TemplateHeight
+                              HoverFill: =clrRowHover
+                              OnSelect: =Select(btnInspNotifRowOpen)
+                              PressedFill: =clrRowHover
+                              Width: =Parent.TemplateWidth
                   - lblInspNotifEmpty:
                       Control: ModernText
                       Properties:
@@ -2934,7 +2691,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextMuted
                         FillPortions: =1
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         PaddingBottom: =0
                         PaddingLeft: =0
                         PaddingRight: =0
@@ -2950,7 +2707,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         Appearance: =ButtonAppearance.Subtle
                         Color: =clrAccentStrong
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =szTouchTarget
                         OnSelect: |-
                           =UpdateContext({ locNotifOpen: false });
@@ -2963,6 +2720,7 @@ Screens:
           Control: GroupContainer
           Variant: AutoLayout
           Properties:
+            DropShadow: =DropShadow.None
             Fill: =clrOverlay
             Height: =Parent.Height
             LayoutAlignItems: =LayoutAlignItems.Center
@@ -2983,7 +2741,7 @@ Screens:
                   DropShadow: =DropShadow.Bold
                   Fill: =clrSurface
                   FillPortions: =0
-                  Height: =If(App.Width < 640, 420 + szTouchTarget + spc8, 420)
+                  Height: =If(App.Width < 640, 236 + szTouchTarget + spc8, 236)
                   LayoutAlignItems: =LayoutAlignItems.Stretch
                   LayoutDirection: =LayoutDirection.Vertical
                   LayoutGap: =spc12
@@ -3002,10 +2760,10 @@ Screens:
                   - lblInspSigTitle:
                       Control: ModernText
                       Properties:
-                        AccessibleLabel: ="Xác nhận và gửi phiếu Operator"
+                        AccessibleLabel: ="Ký xác nhận Operator"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Bold
                         Height: =26
                         PaddingBottom: =0
@@ -3013,15 +2771,15 @@ Screens:
                         PaddingRight: =0
                         PaddingTop: =0
                         Size: =fntH3
-                        Text: ="Xác nhận và gửi phiếu Operator"
+                        Text: ="Xác nhận hoàn tất Operator"
                         Wrap: =false
                   - lblInspSigWho:
                       Control: ModernText
                       Properties:
-                        AccessibleLabel: ="Người xác nhận phiếu kiểm tra"
+                        AccessibleLabel: ="Người ký phiếu kiểm tra"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextTertiary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =40
                         PaddingBottom: =0
                         PaddingLeft: =0
@@ -3031,10 +2789,26 @@ Screens:
                         Text: |-
                           ="Người xác nhận: " & gblCurrentUser.bvnv2_fullname & " · " & gblCurrentUser.bvnv2_employeecode & Char(10)
                           & "Xác nhận được gắn với tài khoản và thời gian hiện tại."
+                  - chkInspConfirm:
+                      Control: ModernCheckbox
+                      Properties:
+                        AccessibleLabel: ="Tích để xác nhận hoàn tất"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextPrimary
+                        Default: =locHasInk
+                        Font: =Font.'Open Sans'
+                        Height: =56
+                        Label: ="Tôi xác nhận đã hoàn tất kiểm tra phiếu này. Thời gian xác nhận sẽ được ghi nhận."
+                        OnCheck: |-
+                          =UpdateContext({ locHasInk: true })
+                        OnUncheck: |-
+                          =UpdateContext({ locHasInk: false })
+                        Size: =fntBody
                   - conInspSigActions:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =If(App.Width < 640, 2 * szTouchTarget + spc8, szTouchTarget)
                         LayoutAlignItems: =LayoutAlignItems.Center
@@ -3048,12 +2822,12 @@ Screens:
                         - btnInspSigCancel:
                             Control: ModernButton
                             Properties:
-                              AccessibleLabel: ="Hủy xác nhận"
+                              AccessibleLabel: ="Hủy ký phiếu"
                               AlignInContainer: =AlignInContainer.Center
                               Appearance: =ButtonAppearance.Secondary
                               Color: =clrTextPrimary
                               DisplayMode: =If(locSaving, DisplayMode.Disabled, DisplayMode.Edit)
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               OnSelect: |-
                                 =UpdateContext({ locSigOpen: false })
@@ -3066,52 +2840,52 @@ Screens:
                         - btnInspSigConfirm:
                             Control: ModernButton
                             Properties:
-                              AccessibleLabel: ="Xác nhận và gửi phiếu"
+                              AccessibleLabel: ="Xác nhận chữ ký và gửi phiếu"
                               AlignInContainer: =AlignInContainer.Center
                               BasePaletteColor: =clrNavy800
                               Color: =clrTextInverse
-                              DisplayMode: =If(locSaving, DisplayMode.Disabled, DisplayMode.Edit)
-                              Font: =Font.'Segoe UI'
+                              DisplayMode: =If(locSaving || !locHasInk, DisplayMode.Disabled, DisplayMode.Edit)
+                              Font: =Font.'Open Sans'
                               FontWeight: =FontWeight.Semibold
                               Height: =szTouchTarget
                               LayoutMinWidth: =170
                               OnSelect: |-
                                 =UpdateContext({ locSaving: true, locMsg: "" });
-                                Select(btnInspSaveDraft);
+                                Select(btnInspSaveDraftb);
                                 IfError(
                                   With(
-                                        { res: BVN_SubmitInspection.Run(
-                                                 Text(gblInsp.bvnv2_inspectionid),
-                                                 Text(gblCurrentUser.bvnv2_userprofileid)) },
-                                        If(
-                                          !res.success,
-                                          UpdateContext({ locMsg: Coalesce(res.message, "Không thể gửi phiếu. Hãy thử lại.") }),
-                                          Set(gblInsp, LookUp('Inspections', bvnv2_inspectionid = gblInsp.bvnv2_inspectionid));
-                                          UpdateContext({ locLocked: true, locSigOpen: false });
-                                          If(!IsBlank(gblInsp.bvnv2_ApproverId.bvnv2_userprofileid),
-                                            BVN_NotifySupervisor.Run(
-                                              Text(gblInsp.bvnv2_inspectionid),
-                                              Text(gblInsp.bvnv2_ApproverId.bvnv2_userprofileid)));
-                                          With(
-                                            { cp: LookUp('Inspections',
-                                                    bvnv2_ponumbernorm = gblInsp.bvnv2_ponumbernorm
-                                                    && bvnv2_unitserialnorm = gblInsp.bvnv2_unitserialnorm
-                                                    && bvnv2_inspectiontype = 'Inspection Type (Inspections)'.QA
-                                                    && bvnv2_reinspectionround = gblInsp.bvnv2_reinspectionround
-                                                    && bvnv2_submittedat > Date(2000, 1, 1)) },
-                                            If(!IsBlank(cp.bvnv2_inspectionid),
-                                              BVN_UpdateLatestRoundFlags.Run(
-                                                Text(gblInsp.bvnv2_inspectionid),
-                                                Text(cp.bvnv2_inspectionid)));
-                                            UpdateContext({
-                                              locMsg: If(IsBlank(cp.bvnv2_inspectionid),
-                                                "Đã xác nhận và gửi phiếu cho Supervisor. Hệ thống đang chờ phiếu QA để đối chiếu.",
-                                                CountRows(Filter(colInspResults, ResultCode = "Fail")) > 0,
-                                                "Đã xác nhận, gửi và đối chiếu. NG đã được ghi nhận và sẽ mở sau khi đủ hai xác nhận Supervisor.",
-                                                "Đã xác nhận, gửi và đối chiếu. Kết quả đồng nhất, toàn bộ Pass; đang chờ hai Supervisor xác nhận.")
-                                            }))
-                                        )
-                                      ),
+                                    { res: BVN_SubmitInspection.Run(
+                                             Text(gblInsp.Inspection),
+                                             Text(gblCurrentUser.bvnv2_userprofileid)) },
+                                    If(
+                                      !res.success,
+                                      UpdateContext({ locMsg: Coalesce(res.message, "Không thể gửi phiếu. Hãy thử lại.") }),
+                                      Set(gblInsp, LookUp('Inspections', Inspection = gblInsp.Inspection));
+                                      UpdateContext({ locLocked: true, locSigOpen: false });
+                                      If(!IsBlank(gblInsp.'Approver (Supervisor)'.bvnv2_userprofileid),
+                                        BVN_NotifySupervisor.Run(
+                                          Text(gblInsp.Inspection),
+                                          Text(gblInsp.'Approver (Supervisor)'.bvnv2_userprofileid)));
+                                      With(
+                                        { cp: LookUp('Inspections',
+                                                'PO Number Norm' = gblInsp.'PO Number Norm'
+                                                && 'Unit Serial Norm' = gblInsp.'Unit Serial Norm'
+                                                && 'Inspection Type' = 'Inspection Type (Inspections)'.QA
+                                                && 'Reinspection Round' = gblInsp.'Reinspection Round'
+                                                && 'Submitted At' > Date(2000, 1, 1)) },
+                                        If(!IsBlank(cp.Inspection),
+                                          BVN_UpdateLatestRoundFlags.Run(
+                                            Text(gblInsp.Inspection),
+                                            Text(cp.Inspection)));
+                                        UpdateContext({
+                                          locMsg: If(IsBlank(cp.Inspection),
+                                            "Đã xác nhận và gửi phiếu cho Supervisor. Hệ thống đang chờ phiếu QA để đối chiếu.",
+                                            CountRows(Filter(colInspResults, ResultCode = "Fail")) > 0,
+                                            "Đã xác nhận, gửi và đối chiếu. NG đã được ghi nhận và sẽ mở sau khi đủ hai xác nhận Supervisor.",
+                                            "Đã xác nhận, gửi và đối chiếu. Kết quả đồng nhất, toàn bộ Pass; đang chờ hai Supervisor xác nhận.")
+                                        }))
+                                    )
+                                  ),
                                   UpdateContext({ locMsg: "Không kết nối được máy chủ. Phiếu chưa được gửi; bản nháp vẫn được giữ." }));
                                 UpdateContext({ locSaving: false })
                               RadiusBottomLeft: =radMd
@@ -3119,11 +2893,12 @@ Screens:
                               RadiusTopLeft: =radMd
                               RadiusTopRight: =radMd
                               Size: =fntBody
-                              Text: ="Xác nhận & Gửi"
+                              Text: ="Xác nhận"
       - conInspConfirmOverlay:
           Control: GroupContainer
           Variant: AutoLayout
           Properties:
+            DropShadow: =DropShadow.None
             Fill: =clrOverlay
             Height: =Parent.Height
             LayoutAlignItems: =LayoutAlignItems.Center
@@ -3166,7 +2941,7 @@ Screens:
                         AccessibleLabel: ="Tiêu đề hộp thoại xác nhận"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         FontWeight: =FontWeight.Bold
                         Height: =26
                         PaddingBottom: =0
@@ -3182,7 +2957,7 @@ Screens:
                         AccessibleLabel: ="Nội dung xác nhận"
                         AlignInContainer: =AlignInContainer.Stretch
                         Color: =clrTextSecondary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =48
                         PaddingBottom: =0
                         PaddingLeft: =0
@@ -3200,7 +2975,7 @@ Screens:
                         AlignInContainer: =AlignInContainer.Stretch
                         Appearance: =Appearance.Outline
                         Color: =clrTextPrimary
-                        Font: =Font.'Segoe UI'
+                        Font: =Font.'Open Sans'
                         Height: =szInput
                         OnChange: |-
                           =UpdateContext({ locVoidReason: Self.Text })
@@ -3212,6 +2987,7 @@ Screens:
                       Control: GroupContainer
                       Variant: AutoLayout
                       Properties:
+                        DropShadow: =DropShadow.None
                         FillPortions: =0
                         Height: =szTouchTarget
                         LayoutAlignItems: =LayoutAlignItems.Center
@@ -3228,7 +3004,7 @@ Screens:
                               AlignInContainer: =AlignInContainer.Center
                               Appearance: =ButtonAppearance.Secondary
                               Color: =clrTextPrimary
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               Height: =szTouchTarget
                               OnSelect: |-
                                 =UpdateContext({ locConfirmOpen: false })
@@ -3246,7 +3022,7 @@ Screens:
                               BasePaletteColor: =clrDanger
                               Color: =clrTextInverse
                               DisplayMode: =If(locConfirmKind = "void" && IsBlank(Trim(locVoidReason)), DisplayMode.Disabled, DisplayMode.Edit)
-                              Font: =Font.'Segoe UI'
+                              Font: =Font.'Open Sans'
                               FontWeight: =FontWeight.Semibold
                               Height: =szTouchTarget
                               LayoutMinWidth: =180
@@ -3254,7 +3030,6 @@ Screens:
                                 =If(locConfirmKind = "void",
                                   Patch('Inspections', gblInsp,
                                     { statuscode: 'Status Reason (Inspections)'.Voided,
-                                      bvnv2_inspectionuniquekey: gblInsp.bvnv2_inspectionuniquekey & "|VOID:" & Text(gblInsp.bvnv2_inspectionid),
                                       bvnv2_voidedat: Now(),
                                       bvnv2_VoidedBy: gblCurrentUser,
                                       bvnv2_voidreason: Trim(locVoidReason) });
@@ -3263,7 +3038,6 @@ Screens:
                                   Navigate(ScrHistory, ScreenTransition.None),
                                   Patch('Inspections', gblInsp,
                                     { statuscode: 'Status Reason (Inspections)'.Cancelled,
-                                      bvnv2_inspectionuniquekey: gblInsp.bvnv2_inspectionuniquekey & "|VOID:" & Text(gblInsp.bvnv2_inspectionid),
                                       bvnv2_cancelledat: Now(),
                                       bvnv2_CancelledBy: gblCurrentUser });
                                   IfError(
@@ -3280,3 +3054,319 @@ Screens:
                               RadiusTopRight: =radMd
                               Size: =fntBody
                               Text: =If(locConfirmKind = "void", "Vô hiệu hóa phiếu", "Hủy bản nháp")
+      - conInspPvOverlay:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            DropShadow: =DropShadow.None
+            Fill: =clrOverlay
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Center
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutJustifyContent: =LayoutJustifyContent.Center
+            PaddingLeft: =spc16
+            PaddingRight: =spc16
+            Visible: =locPvOpen
+            Width: =Parent.Width
+          Children:
+            - conInspPvDialog:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  AlignInContainer: =AlignInContainer.Center
+                  BorderColor: =clrBorder
+                  BorderThickness: =1
+                  DropShadow: =DropShadow.Bold
+                  Fill: =clrSurface
+                  FillPortions: =0
+                  Height: =556
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc12
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc16
+                  PaddingLeft: =spc16
+                  PaddingRight: =spc16
+                  PaddingTop: =spc16
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 2 * spc16, 760)
+                Children:
+                  - conInspPvHead:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        FillPortions: =0
+                        Height: =33
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - lblInspPvTitle:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Xem lại ảnh"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextPrimary
+                              FillPortions: =1
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Bold
+                              Height: =33
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntH3
+                              Text: |-
+                                =If(locPvScope = "overview", "Ảnh tổng quan sản phẩm", "Ảnh điểm " & locPvPoint)
+                                & " · " & locPvIdx & "/" & CountRows(Filter(colInspPhotos, If(locPvScope = "overview", Scope = "overview", Scope = "point" && PointCode = locPvPoint)))
+                              Wrap: =false
+                        - btnInspPvClose:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Đóng cửa sổ xem ảnh"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Subtle
+                              Color: =clrTextPrimary
+                              Font: =Font.'Open Sans'
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locPvOpen: false, locPvInk: false })
+                              Size: =fntBody
+                              Text: ="✕"
+                              Width: =32
+                  - conInspPvCanvas:
+                      Control: GroupContainer
+                      Variant: ManualLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        Fill: =clrSurfaceAlt
+                        FillPortions: =0
+                        Height: =396
+                        RadiusBottomLeft: =radSm
+                        RadiusBottomRight: =radSm
+                        RadiusTopLeft: =radSm
+                        RadiusTopRight: =radSm
+                      Children:
+                        - imgInspPvPhoto:
+                            Control: Image
+                            Properties:
+                              AccessibleLabel: ="Ảnh đang xem"
+                              Height: =Parent.Height
+                              Image: |-
+                                =With(
+                                  { t: Filter(colInspPhotos, If(locPvScope = "overview", Scope = "overview", Scope = "point" && PointCode = locPvPoint)) },
+                                  If(locPvIdx > 0 && CountRows(t) >= locPvIdx,
+                                    With({ r: Index(t, locPvIdx) },
+                                      If(r.LocalPhoto = "", r.FilePath, r.LocalPhoto))))
+                              Width: =Parent.Width
+                        - penInspPvInk:
+                            Control: PenInput
+                            Properties:
+                              AccessibleLabel: ="Khoanh vùng lỗi bằng bút đỏ"
+                              Color: =clrDanger
+                              Fill: =Color.Transparent
+                              Height: =Parent.Height
+                              Reset: =locPvReset
+                              ShowControls: =false
+                              Size: =4
+                              Visible: =locPvInk
+                              Width: =Parent.Width
+                  - conInspPvActions:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        FillPortions: =0
+                        Height: =szTouchTarget
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc8
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - btnInspPvOpenExt:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Mở ảnh gốc trên SharePoint"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Secondary
+                              Color: =clrNavy700
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Bold
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =With({ t: Filter(colInspPhotos, If(locPvScope = "overview", Scope = "overview", Scope = "point" && PointCode = locPvPoint)) },
+                                  If(CountRows(t) >= locPvIdx,
+                                    Launch(Index(t, locPvIdx).FilePath)))
+                              Size: =fntBody
+                              Text: ="Mở ảnh gốc ↗"
+                              Visible: |-
+                                =With({ t: Filter(colInspPhotos, If(locPvScope = "overview", Scope = "overview", Scope = "point" && PointCode = locPvPoint)) },
+                                  CountRows(t) >= locPvIdx && Index(t, locPvIdx).LocalPhoto = "")
+                              Width: =150
+                        - btnInspPvInkToggle:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Bật tắt bút đỏ đánh dấu lỗi"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Secondary
+                              Color: =clrDangerText
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locPvInk: !locPvInk, locPvReset: true });
+                                UpdateContext({ locPvReset: false })
+                              Size: =fntBody
+                              Text: =If(locPvInk, "Tắt bút đỏ", "✎ Bút đỏ")
+                              Width: =130
+                        - btnInspPvSaveInk:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Lưu ảnh chú thích vùng lỗi"
+                              AlignInContainer: =AlignInContainer.Center
+                              BasePaletteColor: =clrNavy800
+                              Color: =clrTextInverse
+                              DisplayMode: =If(locSaving, DisplayMode.Disabled, DisplayMode.Edit)
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =UpdateContext({ locSaving: true, locSaveState: "saving" });
+                                IfError(
+                                  With(
+                                    { r: BVN_EvidenceUpload.Run(
+                                           { name: gblInsp.Name & "-" & If(locPvScope = "overview", "OVERVIEW", locPvPoint)
+                                               & "-NOTE-" & Text(Now(), "yyyymmddhhmmss") & ".jpg",
+                                             contentBytes: penInspPvInk.Image },
+                                           Text(gblInsp.Inspection),
+                                           Text(Coalesce(gblInsp.'Reinspection Round', 1)),
+                                           gblInsp.Name,
+                                           If(locPvScope = "overview", "", locPvPoint),
+                                           If(locPvScope = "overview", "ProductOverview",
+                                             If(LookUp(colInspResults, PointCode = locPvPoint).ResultCode = "Fail", "FailPhoto", "ChecklistPhoto")),
+                                           gblCurrentUser.bvnv2_employeecode,
+                                           { text_6: gblInsp.Name & "|" & If(locPvScope = "overview", "OVERVIEW", locPvPoint)
+                                               & "|NOTE-" & Text(Now(), "yymmddhhmmss") }) },
+                                    If(r.success,
+                                      Collect(colInspPhotos,
+                                        { EvidenceId: r.evidenceId, PointCode: If(locPvScope = "overview", "", locPvPoint),
+                                          Scope: locPvScope, FilePath: r.filePath,
+                                          LocalPhoto: Text(penInspPvInk.Image) });
+                                      UpdateContext({ locSaveState: "saved", locPvInk: false, locPvReset: true });
+                                      UpdateContext({ locPvReset: false }),
+                                      UpdateContext({ locMsg: Coalesce(r.message, "Không thể tải ảnh lên. Hãy thử lại."), locSaveState: "error" }))),
+                                  UpdateContext({ locMsg: "Không kết nối được máy chủ. Ảnh chưa được tải lên.", locSaveState: "error" }));
+                                UpdateContext({ locSaving: false, locDirty: true })
+                              Size: =fntBody
+                              Text: ="Lưu ảnh chú thích"
+                              Visible: =locPvInk && !locLocked
+                              Width: =180
+                        - recInspPvSpacer:
+                            Control: Rectangle
+                            Properties:
+                              BorderStyle: =BorderStyle.None
+                              Fill: =Color.Transparent
+                              Height: =1
+                        - btnInspPvDelete:
+                            Control: ModernButton
+                            Properties:
+                              AccessibleLabel: ="Xóa ảnh này để chụp lại"
+                              AlignInContainer: =AlignInContainer.Center
+                              Appearance: =ButtonAppearance.Subtle
+                              Color: =clrDangerText
+                              Font: =Font.'Open Sans'
+                              Height: =szTouchTarget
+                              LayoutMinWidth: =0
+                              OnSelect: |-
+                                =With({ t: Filter(colInspPhotos, If(locPvScope = "overview", Scope = "overview", Scope = "point" && PointCode = locPvPoint)) },
+                                  If(CountRows(t) >= locPvIdx,
+                                    With({ rec: Index(t, locPvIdx) },
+                                      UpdateContext({ locEvDelId: GUID(rec.EvidenceId) });
+                                      Remove(colInspPhotos, rec))));
+                                With({ ev: LookUp('BVN Evidences', bvnv2_evidenceid = locEvDelId) },
+                                  If(!IsBlank(ev),
+                                    Patch('BVN Evidences', ev, { bvnv2_isactive: 'Is Active (BVN Evidences)'.Removed })));
+                                UpdateContext({ locDirty: true, locPvOpen: false, locPvInk: false })
+                              Size: =fntBody
+                              Text: ="Xóa ảnh này"
+                              Visible: =!locLocked
+                              Width: =130
+                  - lblInspPvHint:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Hướng dẫn xem lại ảnh"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextMuted
+                        Font: =Font.'Open Sans'
+                        Height: =18
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntCaption
+                        Text: |-
+                          ="Xóa ảnh rồi bấm Chụp ảnh để chụp lại · Bút đỏ: khoanh vùng lỗi rồi bấm Lưu ảnh chú thích"
+                        Wrap: =false
+      - conInspGvOverlay:
+          Control: GroupContainer
+          Variant: ManualLayout
+          Properties:
+            DropShadow: =DropShadow.None
+            Height: =Parent.Height
+            Visible: =locGvOpen
+            Width: =Parent.Width
+          Children:
+            - recInspGvBackdrop:
+                Control: Rectangle
+                Properties:
+                  AccessibleLabel: ="Đóng ảnh phóng to"
+                  BorderStyle: =BorderStyle.None
+                  Fill: =clrOverlay
+                  Height: =Parent.Height
+                  OnSelect: |-
+                    =UpdateContext({ locGvOpen: false })
+                  Width: =Parent.Width
+            - imgInspGvPhoto:
+                Control: Image
+                Properties:
+                  AccessibleLabel: ="Ảnh minh họa phóng to"
+                  Fill: =clrSurface
+                  Height: =Min(Parent.Height - 120, 540)
+                  Image: =locGvImg
+                  PaddingBottom: =8
+                  PaddingLeft: =8
+                  PaddingRight: =8
+                  PaddingTop: =8
+                  RadiusBottomLeft: =radLg
+                  RadiusBottomRight: =radLg
+                  RadiusTopLeft: =radLg
+                  RadiusTopRight: =radLg
+                  Width: =Min(Parent.Width - 80, 760)
+                  X: =(Parent.Width - Self.Width) / 2
+                  Y: =(Parent.Height - Self.Height) / 2
+            - btnInspGvClose:
+                Control: ModernButton
+                Properties:
+                  AccessibleLabel: ="Đóng ảnh phóng to"
+                  Appearance: =ButtonAppearance.Secondary
+                  Color: =clrTextPrimary
+                  Font: =Font.'Open Sans'
+                  Height: =36
+                  OnSelect: |-
+                    =UpdateContext({ locGvOpen: false })
+                  Size: =fntBody
+                  Text: ="✕"
+                  Width: =36
+                  X: =imgInspGvPhoto.X + imgInspGvPhoto.Width - 44
+                  Y: =imgInspGvPhoto.Y + 8
