@@ -1,0 +1,1300 @@
+Screens:
+  ScrPrintReport:
+    Properties:
+      Fill: =RGBA(255, 255, 255, 1)
+      OnVisible: |-
+        =UpdateContext({ locPrinting: false });
+        Set(gblPrintInsp, LookUp('Inspections', bvnv2_inspectionid = GUID(gblPrintId)));
+        ClearCollect(colPrintItems,
+          SortByColumns(
+            Filter('Checklist Items',
+              bvnv2_ChecklistTemplateId.bvnv2_checklisttemplateid = gblPrintInsp.bvnv2_TemplateId.bvnv2_checklisttemplateid,
+              statecode = 'Status (Checklist Items)'.Active),
+            "bvnv2_pointno", SortOrder.Ascending));
+        ClearCollect(colPrintResults,
+          Filter('Inspection Results', bvnv2_InspectionId.bvnv2_inspectionid = gblPrintInsp.bvnv2_inspectionid));
+        ClearCollect(colPrintPhotos,
+          Filter('BVN Evidences',
+            bvnv2_InspectionId.bvnv2_inspectionid = gblPrintInsp.bvnv2_inspectionid,
+            bvnv2_isactive = 'Is Active (BVN Evidences)'.Active,
+            bvnv2_evidencetype <> 'Evidence Type (BVN Evidences)'.SignatureOperator,
+            bvnv2_evidencetype <> 'Evidence Type (BVN Evidences)'.SignatureQA,
+            bvnv2_evidencetype <> 'Evidence Type (BVN Evidences)'.SignatureSupervisor))
+    Children:
+      - conPrintRoot:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            DropShadow: =DropShadow.None
+            Fill: =RGBA(255, 255, 255, 1)
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutGap: =spc12
+            LayoutOverflowY: =LayoutOverflow.Scroll
+            PaddingBottom: =spc16
+            PaddingLeft: =Max(RoundDown((App.Width - 860) / 2, 0), spc16)
+            PaddingRight: =Max(RoundDown((App.Width - 860) / 2, 0), spc16)
+            PaddingTop: =spc12
+            Width: =Parent.Width
+          Children:
+            - conPrintBar:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  DropShadow: =DropShadow.None
+                  FillPortions: =0
+                  Height: =szTouchTarget
+                  LayoutAlignItems: =LayoutAlignItems.Center
+                  LayoutDirection: =LayoutDirection.Horizontal
+                  LayoutGap: =spc8
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  Visible: =!locPrinting
+                Children:
+                  - btnPrintBack:
+                      Control: ModernButton
+                      Properties:
+                        AccessibleLabel: ="Quay lại màn hình trước"
+                        Appearance: =ButtonAppearance.Secondary
+                        Color: =clrNavy700
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Bold
+                        Height: =szTouchTarget
+                        LayoutMinWidth: =0
+                        OnSelect: =Back()
+                        Size: =fntBody
+                        Text: ="← Quay lại"
+                        Width: =140
+                  - recPrintBarSpacer:
+                      Control: Rectangle
+                      Properties:
+                        BorderStyle: =BorderStyle.None
+                        Fill: =Color.Transparent
+                        FillPortions: =1
+                        Height: =1
+                  - btnPrintGo:
+                      Control: ModernButton
+                      Properties:
+                        AccessibleLabel: ="In hoặc xuất PDF báo cáo"
+                        BasePaletteColor: =clrNavy800
+                        Color: =clrTextInverse
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Semibold
+                        Height: =szTouchTarget
+                        LayoutMinWidth: =0
+                        OnSelect: |-
+                          =With(
+                            { j: JSON(PDF(conPrintPage, { Size: PaperSize.A4, ExpandContainers: true }),
+                                JSONFormat.IncludeBinaryData) },
+                            Download(Mid(j, 2, Len(j) - 2)))
+                        Size: =fntBody
+                        Text: ="⎙  In / Xuất PDF"
+                        Width: =180
+            - conPrintPage:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  AlignInContainer: =AlignInContainer.Center
+                  DropShadow: =DropShadow.None
+                  Fill: =RGBA(255, 255, 255, 1)
+                  FillPortions: =0
+                  Height: |-
+                    =64 + 2 + 40 + 5 * (44 + spc8) + 20 + 30 + galPrintRows.Height + 20 + spc4
+                    + If(CountRows(colPrintPhotos) > 0, galPrintPhotos.Height, 20) + 92 + 18 + spc4 + 12 * spc12
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =spc12
+                  LayoutMinHeight: =0
+                  LayoutMinWidth: =0
+                  PaddingBottom: =spc24
+                  Width: =Min(Parent.Width, 860)
+                Children:
+                  - conPrintHead:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        FillPortions: =0
+                        Height: =64
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - lblPrintLogo:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="BVN"
+                              Align: =Align.Center
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextInverse
+                              Fill: =clrNavy800
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Bold
+                              Height: =54
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              RadiusBottomLeft: =radSm
+                              RadiusBottomRight: =radSm
+                              RadiusTopLeft: =radSm
+                              RadiusTopRight: =radSm
+                              Size: =fntBodyLarge
+                              Text: ="BVN"
+                              Width: =54
+                        - conPrintBrand:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Center
+                              DropShadow: =DropShadow.None
+                              Height: =42
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                            Children:
+                              - lblPrintBrand1:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Online Checklist"
+                                    Color: =clrNavy900
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBodyLarge
+                                    Text: ="ONLINE CHECKLIST"
+                                    Wrap: =false
+                              - lblPrintBrand2:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Quality Control"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntCaption
+                                    Text: ="QUALITY CONTROL · BVN"
+                                    Wrap: =false
+                        - conPrintMeta:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Center
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =58
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              Width: =320
+                            Children:
+                              - lblPrintMeta1:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Báo cáo kiểm tra chất lượng"
+                                    Align: =Align.Right
+                                    Color: =clrNavy900
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBodyLarge
+                                    Text: ="BÁO CÁO KIỂM TRA CHẤT LƯỢNG"
+                                    Wrap: =false
+                              - lblPrintMeta2:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Thời điểm in"
+                                    Align: =Align.Right
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntCaption
+                                    Text: |-
+                                      ="In lúc: " & Vn(Now())
+                                    Wrap: =false
+                              - lblPrintMeta3:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Người in"
+                                    Align: =Align.Right
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    Height: =16
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntCaption
+                                    Text: |-
+                                      ="Người in: " & Coalesce(gblCurrentUser.bvnv2_fullname, "—")
+                                    Wrap: =false
+                  - recPrintRule:
+                      Control: Rectangle
+                      Properties:
+                        AlignInContainer: =AlignInContainer.Stretch
+                        BorderStyle: =BorderStyle.None
+                        Fill: =clrNavy800
+                        Height: =2
+                  - conPrintTitle:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        FillPortions: =0
+                        Height: =40
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - lblPrintTitle:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Số phiếu kiểm tra"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrNavy900
+                              FillPortions: =1
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Bold
+                              Height: =33
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntH3
+                              Text: =gblPrintInsp.bvnv2_inspectionno & "  ·  " & Text(gblPrintInsp.bvnv2_inspectiontype) & "  ·  Vòng R" & Coalesce(gblPrintInsp.bvnv2_reinspectionround, 1)
+                              Wrap: =false
+                        - lblPrintStatus:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Trạng thái phiếu"
+                              Align: =Align.Center
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =ToneText(StatusTone(Text(gblPrintInsp.statuscode)))
+                              Fill: =ToneFill(StatusTone(Text(gblPrintInsp.statuscode)))
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Bold
+                              Height: =24
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              RadiusBottomLeft: =radPill
+                              RadiusBottomRight: =radPill
+                              RadiusTopLeft: =radPill
+                              RadiusTopRight: =radPill
+                              Size: =fntCaption
+                              Text: =StatusLabel(Text(gblPrintInsp.statuscode))
+                              Width: =PillW(StatusLabel(Text(gblPrintInsp.statuscode)))
+                              Wrap: =false
+                  - conPrintInfo:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        FillPortions: =0
+                        Height: =5 * (44 + spc8)
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        LayoutWrap: =true
+                      Children:
+                        - conPrintInfo1:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo1L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Production Order"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Production Order")
+                                    Wrap: =false
+                              - lblPrintInfo1V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Production Order"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =gblPrintInsp.bvnv2_ponumber
+                                    Wrap: =false
+                        - conPrintInfo2:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo2L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Serial sản phẩm"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Serial sản phẩm")
+                                    Wrap: =false
+                              - lblPrintInfo2V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Serial sản phẩm"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =gblPrintInsp.bvnv2_unitserial
+                                    Wrap: =false
+                        - conPrintInfo3:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo3L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Part No."
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Part No.")
+                                    Wrap: =false
+                              - lblPrintInfo3V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Part No."
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =gblPrintInsp.bvnv2_partid
+                                    Wrap: =false
+                        - conPrintInfo4:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo4L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Mô tả sản phẩm"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Mô tả sản phẩm")
+                                    Wrap: =false
+                              - lblPrintInfo4V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Mô tả sản phẩm"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Coalesce(gblPrintInsp.bvnv2_partdescription, "—")
+                                    Wrap: =false
+                        - conPrintInfo5:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo5L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Khách hàng"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Khách hàng")
+                                    Wrap: =false
+                              - lblPrintInfo5V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Khách hàng"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Coalesce(gblPrintInsp.bvnv2_customer, "—")
+                                    Wrap: =false
+                        - conPrintInfo6:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo6L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Số lượng PO"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Số lượng PO")
+                                    Wrap: =false
+                              - lblPrintInfo6V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Số lượng PO"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Text(Coalesce(gblPrintInsp.bvnv2_poquantity, 0))
+                                    Wrap: =false
+                        - conPrintInfo7:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo7L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Dây chuyền · Ca"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Dây chuyền · Ca")
+                                    Wrap: =false
+                              - lblPrintInfo7V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Dây chuyền · Ca"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Coalesce(gblPrintInsp.bvnv2_LineId.bvnv2_name, gblPrintInsp.bvnv2_line, "—") & " · " & Coalesce(gblPrintInsp.bvnv2_ShiftId.bvnv2_name, gblPrintInsp.bvnv2_shift, "—")
+                                    Wrap: =false
+                        - conPrintInfo8:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo8L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Checklist"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Checklist")
+                                    Wrap: =false
+                              - lblPrintInfo8V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Checklist"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Coalesce(gblPrintInsp.bvnv2_TemplateId.bvnv2_name, "—") & " · " & Coalesce(gblPrintInsp.bvnv2_TemplateId.bvnv2_version, "—")
+                                    Wrap: =false
+                        - conPrintInfo9:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo9L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Người kiểm tra ký gửi"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Người kiểm tra ký gửi")
+                                    Wrap: =false
+                              - lblPrintInfo9V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Người kiểm tra ký gửi"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =Vn(gblPrintInsp.bvnv2_operatorsignedat)
+                                    Wrap: =false
+                        - conPrintInfo10:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =44 + spc8
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc8
+                              PaddingRight: =spc16
+                              Width: =RoundDown(Parent.Width / 2, 0) - 1
+                            Children:
+                              - lblPrintInfo10L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Supervisor xác nhận"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Upper("Supervisor xác nhận")
+                                    Wrap: =false
+                              - lblPrintInfo10V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Supervisor xác nhận"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: =If(IsBlank(gblPrintInsp.bvnv2_supervisorsignedat), "Chưa xác nhận", Vn(gblPrintInsp.bvnv2_supervisorsignedat))
+                                    Wrap: =false
+                  - lblPrintResTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Kết quả kiểm tra"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrNavy800
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Bold
+                        Height: =20
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntLabel
+                        Text: ="KẾT QUẢ KIỂM TRA · " & CountRows(colPrintItems) & " ĐIỂM"
+                        Wrap: =false
+                  - conPrintResHead:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        Fill: =clrCanvas
+                        FillPortions: =0
+                        Height: =30
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc12
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                        PaddingLeft: =spc8
+                        PaddingRight: =spc8
+                      Children:
+                        - lblPrintResH1:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="STT"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextTertiary
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =17
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntCaption
+                              Text: ="STT"
+                              Width: =36
+                              Wrap: =false
+                        - lblPrintResH2:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Điểm kiểm tra"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextTertiary
+                              FillPortions: =1
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =17
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntCaption
+                              Text: ="ĐIỂM KIỂM TRA"
+                              Wrap: =false
+                        - lblPrintResH3:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Kết quả"
+                              Align: =Align.Center
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextTertiary
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =17
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntCaption
+                              Text: ="KẾT QUẢ"
+                              Width: =80
+                              Wrap: =false
+                        - lblPrintResH4:
+                            Control: ModernText
+                            Properties:
+                              AccessibleLabel: ="Ghi chú"
+                              AlignInContainer: =AlignInContainer.Center
+                              Color: =clrTextTertiary
+                              Font: =Font.'Open Sans'
+                              FontWeight: =FontWeight.Semibold
+                              Height: =17
+                              PaddingBottom: =0
+                              PaddingLeft: =0
+                              PaddingRight: =0
+                              PaddingTop: =0
+                              Size: =fntCaption
+                              Text: ="GHI CHÚ"
+                              Width: =240
+                              Wrap: =false
+                  - galPrintRows:
+                      Control: Gallery
+                      Variant: Vertical
+                      Properties:
+                        AccessibleLabel: ="Bảng kết quả kiểm tra"
+                        FillPortions: =0
+                        Height: =Self.AllItemsCount * Self.TemplateHeight
+                        Items: =colPrintItems
+                        ShowScrollbar: =false
+                        TabIndex: =0
+                        TemplatePadding: =0
+                        TemplateSize: =48
+                      Children:
+                        - conPrintRow:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Fill: =If(LookUp(colPrintResults, bvnv2_pointcode = ThisItem.bvnv2_pointcode).bvnv2_result = 'Result (Inspection Results)'.Fail, clrDangerBg, RGBA(255, 255, 255, 1))
+                              Height: =Parent.TemplateHeight
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =spc12
+                              PaddingLeft: =spc8
+                              PaddingRight: =spc8
+                              Width: =Parent.TemplateWidth
+                            Children:
+                              - lblPrintRowNo:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Điểm số " & ThisItem.bvnv2_pointno
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Color: =clrTextTertiary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =18
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntCaption
+                                    Text: =Pad2(ThisItem.bvnv2_pointno)
+                                    Width: =36
+                                    Wrap: =false
+                              - conPrintRowName:
+                                  Control: GroupContainer
+                                  Variant: AutoLayout
+                                  Properties:
+                                    AlignInContainer: =AlignInContainer.Center
+                                    DropShadow: =DropShadow.None
+                                    Height: =36
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =spc4
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                  Children:
+                                    - lblPrintRowVi:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Tên điểm kiểm tra"
+                                          Color: =clrTextPrimary
+                                          Font: =Font.'Open Sans'
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =18
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntCaption
+                                          Text: =ThisItem.bvnv2_namevi
+                                          Wrap: =false
+                                    - lblPrintRowCode:
+                                        Control: ModernText
+                                        Properties:
+                                          AccessibleLabel: ="Mã điểm"
+                                          Color: =clrTextMuted
+                                          Font: =Font.'Open Sans'
+                                          Height: =14
+                                          PaddingBottom: =0
+                                          PaddingLeft: =0
+                                          PaddingRight: =0
+                                          PaddingTop: =0
+                                          Size: =fntMicro
+                                          Text: =ThisItem.bvnv2_pointcode & " · " & Coalesce(ThisItem.bvnv2_nameen, "")
+                                          Wrap: =false
+                              - lblPrintRowRes:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Kết quả điểm"
+                                    Align: =Align.Center
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Color: =If(IsBlank(LookUp(colPrintResults, bvnv2_pointcode = ThisItem.bvnv2_pointcode).bvnv2_inspectionresultid), clrTextMuted, LookUp(colPrintResults, bvnv2_pointcode = ThisItem.bvnv2_pointcode).bvnv2_result = 'Result (Inspection Results)'.Fail, clrDanger, clrSuccessText)
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =18
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntCaption
+                                    Text: =If(IsBlank(LookUp(colPrintResults, bvnv2_pointcode = ThisItem.bvnv2_pointcode).bvnv2_inspectionresultid), "—", LookUp(colPrintResults, bvnv2_pointcode = ThisItem.bvnv2_pointcode).bvnv2_result = 'Result (Inspection Results)'.Fail, "FAIL", "PASS")
+                                    Width: =80
+                                    Wrap: =false
+                              - lblPrintRowNote:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Ghi chú điểm"
+                                    AlignInContainer: =AlignInContainer.Center
+                                    Color: =clrTextSecondary
+                                    Font: =Font.'Open Sans'
+                                    Height: =18
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntCaption
+                                    Text: =Coalesce(LookUp(colPrintResults, bvnv2_pointcode = ThisItem.bvnv2_pointcode).bvnv2_note, "")
+                                    Width: =240
+                                    Wrap: =false
+                        - recPrintRowLine:
+                            Control: Rectangle
+                            Properties:
+                              BorderStyle: =BorderStyle.None
+                              Fill: =clrBorderSubtle
+                              Height: =1
+                              Width: =Parent.TemplateWidth
+                              Y: =Parent.TemplateHeight - 1
+                  - lblPrintPhotoTitle:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Hình ảnh bằng chứng"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrNavy800
+                        Font: =Font.'Open Sans'
+                        FontWeight: =FontWeight.Bold
+                        Height: =20
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =spc4
+                        Size: =fntLabel
+                        Text: ="HÌNH ẢNH BẰNG CHỨNG · " & CountRows(colPrintPhotos) & " ẢNH"
+                        Wrap: =false
+                  - galPrintPhotos:
+                      Control: Gallery
+                      Variant: Vertical
+                      Properties:
+                        AccessibleLabel: ="Ảnh bằng chứng của phiếu"
+                        FillPortions: =0
+                        Height: =RoundUp(Self.AllItemsCount / 5, 0) * 164
+                        Items: =colPrintPhotos
+                        ShowScrollbar: =false
+                        TabIndex: =0
+                        TemplatePadding: =spc4
+                        TemplateSize: =156
+                        Visible: =CountRows(colPrintPhotos) > 0
+                        WrapCount: =5
+                      Children:
+                        - conPrintPhotoCell:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Height: =Parent.TemplateHeight
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              Width: =Parent.TemplateWidth
+                            Children:
+                              - imgPrintPhoto:
+                                  Control: Image
+                                  Properties:
+                                    AccessibleLabel: ="Ảnh bằng chứng"
+                                    BorderColor: =clrBorder
+                                    BorderThickness: =1
+                                    Fill: =clrSurfaceAlt
+                                    Height: =120
+                                    Image: =ThisItem.bvnv2_filepath
+                              - lblPrintPhotoCap:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="Chú thích ảnh"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: =Coalesce(ThisItem.bvnv2_pointcode, "Tổng quan")
+                                    Wrap: =false
+                  - lblPrintPhotoNone:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Không có ảnh"
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextMuted
+                        Font: =Font.'Open Sans'
+                        Height: =20
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =0
+                        Size: =fntCaption
+                        Text: ="Phiếu này không có ảnh bằng chứng."
+                        Visible: =CountRows(colPrintPhotos) = 0
+                        Wrap: =false
+                  - conPrintSign:
+                      Control: GroupContainer
+                      Variant: AutoLayout
+                      Properties:
+                        DropShadow: =DropShadow.None
+                        FillPortions: =0
+                        Height: =92
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =spc16
+                        LayoutMinHeight: =0
+                        LayoutMinWidth: =0
+                      Children:
+                        - conPrintSign1:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =92
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radSm
+                              RadiusBottomRight: =radSm
+                              RadiusTopLeft: =radSm
+                              RadiusTopRight: =radSm
+                              Width: =RoundDown((Parent.Width - 2 * spc16) / 3, 0)
+                            Children:
+                              - lblPrintSign1L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="NGƯỜI KIỂM TRA"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: ="NGƯỜI KIỂM TRA"
+                                    Wrap: =false
+                              - lblPrintSign1V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="NGƯỜI KIỂM TRA"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =44
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      =Coalesce(gblPrintInsp.bvnv2_InspectorId.bvnv2_fullname, "—") & " (" & Coalesce(gblPrintInsp.bvnv2_InspectorId.bvnv2_employeecode, "—") & ")"
+                                      & Char(10) & "Xác nhận: " & Vn(gblPrintInsp.bvnv2_operatorsignedat)
+                        - conPrintSign2:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =92
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radSm
+                              RadiusBottomRight: =radSm
+                              RadiusTopLeft: =radSm
+                              RadiusTopRight: =radSm
+                              Width: =RoundDown((Parent.Width - 2 * spc16) / 3, 0)
+                            Children:
+                              - lblPrintSign2L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="SUPERVISOR"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: ="SUPERVISOR"
+                                    Wrap: =false
+                              - lblPrintSign2V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="SUPERVISOR"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =44
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      =Coalesce(gblPrintInsp.bvnv2_ApproverId.bvnv2_fullname, "—")
+                                      & Char(10) & If(IsBlank(gblPrintInsp.bvnv2_supervisorsignedat), "Chưa xác nhận", "Xác nhận: " & Vn(gblPrintInsp.bvnv2_supervisorsignedat))
+                        - conPrintSign3:
+                            Control: GroupContainer
+                            Variant: AutoLayout
+                            Properties:
+                              AlignInContainer: =AlignInContainer.Start
+                              BorderColor: =clrBorder
+                              BorderThickness: =1
+                              DropShadow: =DropShadow.None
+                              FillPortions: =0
+                              Height: =92
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =spc4
+                              LayoutMinHeight: =0
+                              LayoutMinWidth: =0
+                              PaddingBottom: =spc12
+                              PaddingLeft: =spc12
+                              PaddingRight: =spc12
+                              PaddingTop: =spc12
+                              RadiusBottomLeft: =radSm
+                              RadiusBottomRight: =radSm
+                              RadiusTopLeft: =radSm
+                              RadiusTopRight: =radSm
+                              Width: =RoundDown((Parent.Width - 2 * spc16) / 3, 0)
+                            Children:
+                              - lblPrintSign3L:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="ĐỐI CHIẾU OPERATOR–QA"
+                                    Color: =clrTextMuted
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =14
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntMicro
+                                    Text: ="ĐỐI CHIẾU OPERATOR–QA"
+                                    Wrap: =false
+                              - lblPrintSign3V:
+                                  Control: ModernText
+                                  Properties:
+                                    AccessibleLabel: ="ĐỐI CHIẾU OPERATOR–QA"
+                                    Color: =clrTextPrimary
+                                    Font: =Font.'Open Sans'
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =44
+                                    PaddingBottom: =0
+                                    PaddingLeft: =0
+                                    PaddingRight: =0
+                                    PaddingTop: =0
+                                    Size: =fntBody
+                                    Text: |-
+                                      =Text(gblPrintInsp.bvnv2_crosscheckoutcome)
+                                      & Char(10) & If(IsBlank(gblPrintInsp.bvnv2_crosscheckat), "Chưa đối chiếu", "Lúc: " & Vn(gblPrintInsp.bvnv2_crosscheckat))
+                  - lblPrintFooter:
+                      Control: ModernText
+                      Properties:
+                        AccessibleLabel: ="Ghi chú cuối trang"
+                        Align: =Align.Center
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Color: =clrTextMuted
+                        Font: =Font.'Open Sans'
+                        Height: =18
+                        PaddingBottom: =0
+                        PaddingLeft: =0
+                        PaddingRight: =0
+                        PaddingTop: =spc4
+                        Size: =fntMicro
+                        Text: ="Báo cáo được tạo tự động từ hệ thống CheckListBVN — " & Vn(Now())
+                        Wrap: =false

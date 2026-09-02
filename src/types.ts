@@ -27,14 +27,15 @@ export interface EvidenceQueueItem {
   error?: string;
 }
 export type ProductType = "GearBox" | "Motor" | "GearMotor";
+/**
+ * BRD v0.3 (FR-08): xác nhận là nút bấm ghi lại danh tính và thời điểm, không
+ * phải ảnh chữ ký. Vì vậy không còn EvidenceType nào dành cho chữ ký.
+ */
 export type EvidenceType =
   | "ChecklistPhoto"
   | "FailPhoto"
   | "ProductOverview"
-  | "TemplateIllustration"
-  | "SignatureOperator"
-  | "SignatureQA"
-  | "SignatureSupervisor";
+  | "TemplateIllustration";
 
 export interface User {
   id: string;
@@ -171,12 +172,11 @@ export interface Inspection {
   results: ItemResult[];
   overallPhotos: string[];
   inactiveEvidence?: ArchivedEvidence[];
+  /** Người kiểm tra đã bấm xác nhận và gửi; danh tính + thời điểm là bằng chứng. */
   signedBy?: string;
   signedAt?: string;
-  operatorSignatureData?: string;
-  qaSignatureData?: string;
   approverId?: string;
-  supervisorSignatureData?: string;
+  /** Supervisor được phân công đã bấm xác nhận. */
   supervisorSignedAt?: string;
   cancelledBy?: string;
   cancelledAt?: string;

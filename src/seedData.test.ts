@@ -1,22 +1,43 @@
 import { describe, it, expect } from "vitest";
 import { seedInspections, seedNgCases, config, checklistItems } from "./data";
-import { normalizeBusinessValue, buildProductQualityUnits, requiredSampleCount } from "./domain";
+import {
+  buildProductQualityUnits,
+  inspectionOrderKey,
+  normalizeBusinessValue,
+  requiredSampleCount,
+} from "./domain";
 
 describe("kiểm tra tính nhất quán dữ liệu mock", () => {
-  it("mỗi Production Order chỉ có một Part No., một loại, một Quantity", () => {
-    const byPo = new Map<string, typeof seedInspections>();
+  // BRD v0.3 (FR-10): dòng đơn hàng là PO + Part No.; một PO có thể mang nhiều
+  // Part No., nhưng trong cùng một dòng thì mọi trường đầu phiếu phải thống nhất.
+  it("mỗi dòng PO + Part No. có một loại, một Quantity, một khách hàng", () => {
+    const byLine = new Map<string, typeof seedInspections>();
     for (const i of seedInspections) {
-      const k = normalizeBusinessValue(i.poNumber);
-      byPo.set(k, [...(byPo.get(k) ?? []), i]);
+      const k = inspectionOrderKey(i);
+      byLine.set(k, [...(byLine.get(k) ?? []), i]);
     }
     const violations: string[] = [];
-    for (const [po, rows] of byPo) {
-      for (const field of ["partId", "productType", "poQuantity", "partDescription", "customer"] as const) {
+    for (const [line, rows] of byLine) {
+      for (const field of ["productType", "poQuantity", "partDescription", "customer"] as const) {
         const distinct = new Set(rows.map((r) => String(r[field]).trim().toUpperCase()));
-        if (distinct.size > 1) violations.push(`${po}.${field} = ${[...distinct].join(" | ")}`);
+        if (distinct.size > 1) violations.push(`${line}.${field} = ${[...distinct].join(" | ")}`);
       }
     }
     expect(violations).toEqual([]);
+  });
+
+  it("dữ liệu demo có một PO mang nhiều Part No. để minh họa FR-10", () => {
+    const partsByPo = new Map<string, Set<string>>();
+    for (const i of seedInspections) {
+      const po = normalizeBusinessValue(i.poNumber);
+      partsByPo.set(
+        po,
+        (partsByPo.get(po) ?? new Set<string>()).add(normalizeBusinessValue(i.partId)),
+      );
+    }
+    const multiPartOrders = [...partsByPo].filter(([, parts]) => parts.size > 1);
+
+    expect(multiPartOrders.length).toBeGreaterThan(0);
   });
 
   it("không phiếu nào vượt giới hạn ảnh của cấu hình mặc định", () => {

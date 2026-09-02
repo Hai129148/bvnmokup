@@ -36,7 +36,7 @@ describe("chuẩn hóa thông báo nghiệp vụ", () => {
       ),
     );
     expect(notification.message).toBe(
-      "PO-MTR-001 · MTR-001 · Phiếu OP-2026-0001 · R2 · Đã gửi, chờ Supervisor ký xác nhận",
+      "PO-MTR-001 · MTR-001 · Phiếu OP-2026-0001 · R2 · Đã gửi, chờ Supervisor xác nhận",
     );
     expect(notification.severity).toBe("warning");
   });

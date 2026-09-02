@@ -83,13 +83,13 @@ export function validatePendingApprovalTransfer(
     inspection.supervisorSignedAt ||
     ["Cancelled", "Voided", "ShipmentOK"].includes(inspection.status)
   )
-    return "Chỉ chuyển được phiếu đang chờ Supervisor ký.";
+    return "Chỉ chuyển được phiếu đang chờ Supervisor xác nhận.";
   const expectedRole: Role =
     inspection.kind === "Operator" ? "SupervisorOperator" : "SupervisorQA";
   if (!replacement || !replacement.active || replacement.role !== expectedRole)
     return "Supervisor thay thế không hợp lệ hoặc đã bị khóa.";
   if (inspection.approverId === replacement.id)
-    return "Đây đã là người ký hiện tại.";
+    return "Đây đã là người xác nhận hiện tại.";
   return null;
 }
 
@@ -518,12 +518,20 @@ export function inspectionProductKey(inspection: Inspection): string {
 }
 
 /**
- * Một Production Order chỉ gắn với đúng một Part No., nên bản thân PO là dòng
- * đơn hàng và Quantity áp dụng cho cả PO. Không ghép thêm Part No. vào khóa,
- * nếu không hai Part No. nhập lệch sẽ lặng lẽ tách thành hai chỉ tiêu.
+ * BRD v0.3 (FR-10): dòng đơn hàng là PO + Part No., và một Production Order có
+ * thể mang nhiều Part No. Quantity, tiến độ Operator và chỉ tiêu lấy mẫu QA đều
+ * tính theo dòng này.
+ *
+ * Đổi lại, một Part No. gõ sai sẽ tách ra thành dòng đơn hàng mới. Giao diện
+ * phải cho chọn Part No. từ các giá trị đã có trên PO thay vì gõ tự do.
  */
-export function inspectionOrderKey(inspection: Pick<Inspection, "poNumber">): string {
-  return normalizeBusinessValue(inspection.poNumber);
+export function inspectionOrderKey(
+  inspection: Pick<Inspection, "poNumber" | "partId">,
+): string {
+  return [
+    normalizeBusinessValue(inspection.poNumber),
+    normalizeBusinessValue(inspection.partId),
+  ].join("|");
 }
 
 export type OrderLineInput = Pick<
@@ -537,10 +545,10 @@ export type OrderLineInput = Pick<
 >;
 
 /**
- * Một Production Order chỉ được gắn với đúng một Part No., và mọi phiếu thuộc
- * cùng PO phải mô tả cùng một dòng đơn hàng. Ràng buộc đặt ở tầng service để
- * form nhập liệu không thể bỏ qua; UI và store dùng chung đúng hàm này để hai
- * nơi không bao giờ báo lỗi khác nhau.
+ * BRD v0.3 (FR-10): một Production Order có thể mang nhiều Part No., nhưng mọi
+ * phiếu thuộc cùng một dòng PO + Part No. phải mô tả cùng dòng đơn hàng đó.
+ * Ràng buộc đặt ở tầng service để form nhập liệu không thể bỏ qua; UI và store
+ * dùng chung đúng hàm này để hai nơi không bao giờ báo lỗi khác nhau.
  */
 export function validateOrderConsistency(
   inspections: Inspection[],
@@ -552,22 +560,20 @@ export function validateOrderConsistency(
       item.id !== excludeInspectionId &&
       item.status !== "Cancelled" &&
       item.status !== "Voided" &&
-      normalizeBusinessValue(item.poNumber) ===
-        normalizeBusinessValue(input.poNumber),
+      inspectionOrderKey(item) === inspectionOrderKey(input),
   );
   if (!reference) return null;
   const sameText = (left: string, right: string) =>
     normalizeBusinessValue(left) === normalizeBusinessValue(right);
-  if (!sameText(reference.partId, input.partId))
-    return `Production Order ${input.poNumber} đã gắn với Part No. ${reference.partId}. Mỗi Production Order chỉ có một Part No.`;
+  const line = `${input.poNumber} · ${input.partId}`;
   if (reference.productType !== input.productType)
-    return `Production Order ${input.poNumber} đã được ghi nhận cho loại ${reference.productType}.`;
+    return `Dòng đơn hàng ${line} đã được ghi nhận cho loại ${reference.productType}.`;
   if (reference.poQuantity !== input.poQuantity)
-    return `Quantity của Production Order ${input.poNumber} đã được ghi nhận là ${reference.poQuantity}.`;
+    return `Quantity của dòng đơn hàng ${line} đã được ghi nhận là ${reference.poQuantity}.`;
   if (!sameText(reference.partDescription, input.partDescription))
-    return `Mô tả sản phẩm của Production Order ${input.poNumber} phải thống nhất với phiếu trước.`;
+    return `Mô tả sản phẩm của dòng đơn hàng ${line} phải thống nhất với phiếu trước.`;
   if (!sameText(reference.customer, input.customer))
-    return `Khách hàng của Production Order ${input.poNumber} phải thống nhất với phiếu trước.`;
+    return `Khách hàng của dòng đơn hàng ${line} phải thống nhất với phiếu trước.`;
   return null;
 }
 
@@ -796,9 +802,14 @@ export function latestConfirmedProductQualityUnits(
 }
 
 /**
- * Hai phiếu được coi là một cặp đối chiếu khi thuộc hai vai trò khác nhau
- * và cùng Production Order, Serial, vòng kiểm tra. Không phụ thuộc bên nào
- * tạo hoặc gửi trước.
+ * BRD v0.3 (FR-12): khóa ghép cặp là PO + Serial + loại sản phẩm + vòng +
+ * template. Hai phiếu thuộc hai vai trò khác nhau và khớp cả năm giá trị mới
+ * được đối chiếu. Không phụ thuộc bên nào tạo hoặc gửi trước.
+ *
+ * Vì template nằm trong khóa, hai phiếu lệch template sẽ KHÔNG ghép cặp và do
+ * đó không tự mở NG. Ràng buộc lúc tạo phiếu (createInspection/createQaInspection)
+ * là nơi ngăn tình huống đó; `findInspectionsAwaitingCounterpart` là nơi phát
+ * hiện phiếu đã gửi mà vẫn không có cặp.
  */
 export function findInspectionCounterpart(
   inspections: Inspection[],
@@ -811,24 +822,79 @@ export function findInspectionCounterpart(
       item.status !== "Voided" &&
       item.kind !== inspection.kind &&
       item.round === inspection.round &&
+      item.productType === inspection.productType &&
+      item.templateId === inspection.templateId &&
       normalizeBusinessValue(item.poNumber) ===
         normalizeBusinessValue(inspection.poNumber) &&
       normalizeBusinessValue(item.serial) === normalizeBusinessValue(inspection.serial),
   );
 }
 
+export interface AwaitingCounterpart {
+  inspection: Inspection;
+  /** Phiếu cùng sản phẩm và vòng nhưng lệch loại sản phẩm hoặc template. */
+  blockedBy?: Inspection;
+  hoursWaiting: number;
+}
+
+/**
+ * Phiếu đã ký gửi nhưng chưa có phiếu đối ứng để đối chiếu. Sau khi template
+ * trở thành một phần của khóa ghép cặp (FR-12), một cặp lệch template sẽ nằm im
+ * thay vì mở NG, nên tình trạng này phải hiển thị được thay vì âm thầm chờ.
+ */
+export function findInspectionsAwaitingCounterpart(
+  inspections: Inspection[],
+  config: AppConfig,
+  now = new Date(),
+): AwaitingCounterpart[] {
+  const overdueHours = Math.max(0, config.approvalEscalationHours);
+  return inspections
+    .filter(
+      (inspection) =>
+        Boolean(inspection.signedAt) &&
+        inspection.status !== "Cancelled" &&
+        inspection.status !== "Voided" &&
+        inspection.status !== "ShipmentOK" &&
+        !findInspectionCounterpart(inspections, inspection),
+    )
+    .map((inspection) => ({
+      inspection,
+      // Phiếu cùng sản phẩm, cùng vòng, khác vai trò nhưng lệch loại/template:
+      // đây là nguyên nhân thường gặp nhất khiến không ghép được cặp.
+      blockedBy: inspections.find(
+        (item) =>
+          item.id !== inspection.id &&
+          item.status !== "Cancelled" &&
+          item.status !== "Voided" &&
+          item.kind !== inspection.kind &&
+          item.round === inspection.round &&
+          normalizeBusinessValue(item.poNumber) ===
+            normalizeBusinessValue(inspection.poNumber) &&
+          normalizeBusinessValue(item.serial) ===
+            normalizeBusinessValue(inspection.serial) &&
+          (item.productType !== inspection.productType ||
+            item.templateId !== inspection.templateId),
+      ),
+      hoursWaiting:
+        (now.getTime() - new Date(inspection.signedAt!).getTime()) / 3_600_000,
+    }))
+    .filter((entry) => Boolean(entry.blockedBy) || entry.hoursWaiting >= overdueHours);
+}
+
 export function getQaSamplingProgress(
   inspections: Inspection[],
   poNumber: string,
+  partId: string,
   productType: Inspection["productType"],
   poQuantity: number,
   config: AppConfig,
 ) {
+  const lineKey = inspectionOrderKey({ poNumber, partId });
   const qaRecords = inspections.filter(
     (item) =>
       item.kind === "QA" &&
       item.round === 1 &&
-      normalizeBusinessValue(item.poNumber) === normalizeBusinessValue(poNumber) &&
+      inspectionOrderKey(item) === lineKey &&
       item.status !== "Cancelled" &&
       item.status !== "Voided",
   );
@@ -844,6 +910,7 @@ export function getQaSamplingProgress(
   );
   return {
     poNumber,
+    partId,
     quantity: poQuantity,
     productType,
     completed: completedSerials.size,
@@ -855,13 +922,15 @@ export function getQaSamplingProgress(
 export function getOperatorOrderProgress(
   inspections: Inspection[],
   poNumber: string,
+  partId: string,
   poQuantity: number,
 ) {
+  const lineKey = inspectionOrderKey({ poNumber, partId });
   const records = inspections.filter(
     (item) =>
       item.kind === "Operator" &&
       item.round === 1 &&
-      normalizeBusinessValue(item.poNumber) === normalizeBusinessValue(poNumber) &&
+      inspectionOrderKey(item) === lineKey &&
       item.status !== "Cancelled" &&
       item.status !== "Voided",
   );
@@ -877,6 +946,7 @@ export function getOperatorOrderProgress(
   );
   return {
     poNumber,
+    partId,
     quantity: poQuantity,
     completed: completedSerials.size,
     reserved: reservedSerials.size,

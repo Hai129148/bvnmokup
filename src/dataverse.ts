@@ -1268,42 +1268,9 @@ export function toDataverseSnapshot(data: {
         EvidenceType: "ProductOverview",
       }),
     );
-    if (item.operatorSignatureData)
-      evidence.push({
-        id: `${item.id}-signature-operator`,
-        InspectionId: item.id,
-        InspectionNo: item.code,
-        Round: item.round,
-        CapturedBy: item.signedBy,
-        CapturedAt: item.signedAt,
-        IsActive: true,
-        FileName: item.operatorSignatureData,
-        EvidenceType: "SignatureOperator",
-      });
-    if (item.qaSignatureData)
-      evidence.push({
-        id: `${item.id}-signature-qa`,
-        InspectionId: item.id,
-        InspectionNo: item.code,
-        Round: item.round,
-        CapturedBy: item.signedBy,
-        CapturedAt: item.signedAt,
-        IsActive: true,
-        FileName: item.qaSignatureData,
-        EvidenceType: "SignatureQA",
-      });
-    if (item.supervisorSignatureData)
-      evidence.push({
-        id: `${item.id}-signature-supervisor`,
-        InspectionId: item.id,
-        InspectionNo: item.code,
-        Round: item.round,
-        CapturedBy: item.approverId,
-        CapturedAt: item.supervisorSignedAt,
-        IsActive: true,
-        FileName: item.supervisorSignatureData,
-        EvidenceType: "SignatureSupervisor",
-      });
+    // BRD v0.3 (FR-08): xác nhận không sinh tệp bằng chứng. Danh tính và thời
+    // điểm nằm ở bvnv2_inspectorid/bvnv2_submittedat và
+    // bvnv2_approverid/bvnv2_supervisorsignedat.
     for (const archived of item.inactiveEvidence ?? []) {
       evidence.push({
         id: archived.id,
@@ -1529,17 +1496,8 @@ export function inspectionsFromDataverse(
       voidedBy: record.bvnv2_voidedby,
       voidedAt: record.bvnv2_voidedat,
       voidReason: record.bvnv2_voidreason,
-      operatorSignatureData: activeEvidence.find(
-        (file) => file.EvidenceType === "SignatureOperator",
-      )?.FileName,
-      qaSignatureData: activeEvidence.find(
-        (file) => file.EvidenceType === "SignatureQA",
-      )?.FileName,
       approverId: record.bvnv2_approverid,
       supervisorSignedAt: record.bvnv2_supervisorsignedat,
-      supervisorSignatureData: activeEvidence.find(
-        (file) => file.EvidenceType === "SignatureSupervisor",
-      )?.FileName,
       createdAt: record.createdon,
       updatedAt: record.modifiedon,
       results: resultRows.map((row) => ({

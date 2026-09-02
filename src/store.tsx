@@ -95,6 +95,14 @@ type LegacyAppConfig = Partial<AppConfig> & {
 
 const mockSeedInspectionIds = new Set(seedInspections.map((item) => item.id));
 
+/** Khoảng số ảnh mỗi điểm mà Admin được phép cấu hình (BRD v0.3, FR-05). */
+export const MIN_PHOTOS_PER_POINT = 1;
+export const MAX_PHOTOS_PER_POINT = 6;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Number(value) || min));
+}
+
 function normalizeSamplingRule(
   rule: { enabled: boolean; rate: number },
 ): { enabled: boolean; rate: number } {
@@ -105,11 +113,12 @@ function normalizeSamplingRule(
   };
 }
 
-function normalizeConfig(value: LegacyAppConfig): AppConfig {
+export function normalizeConfig(value: LegacyAppConfig): AppConfig {
   return {
     // Fail và các điểm được cấu hình bắt buộc ảnh luôn cần
-    // có khả năng lưu ít nhất một ảnh.
-    maxPhotos: Math.max(1, value.maxPhotos ?? 3),
+    // có khả năng lưu ít nhất một ảnh. BRD v0.3 (FR-05) chốt biên trên là 6 ảnh
+    // mỗi điểm; Admin chỉ được chỉnh trong khoảng này.
+    maxPhotos: clamp(value.maxPhotos ?? 3, MIN_PHOTOS_PER_POINT, MAX_PHOTOS_PER_POINT),
     maxOverallPhotos: Math.max(1, value.maxOverallPhotos ?? 6),
     templateVersion: value.templateVersion ?? "v1.2",
     approvalEscalationHours: value.approvalEscalationHours ?? 8,
@@ -362,19 +371,20 @@ interface Persisted {
 }
 
 /**
- * Một PO chỉ có một Part No., nên PO đã đủ để định danh phiên đơn hàng của một
- * người trong một vai trò. Ghép thêm Part No./loại sản phẩm sẽ tạo ra hai phiên
- * song song cho cùng một PO khi dữ liệu nhập lệch.
+ * BRD v0.3 (FR-10): một PO có thể mang nhiều Part No., nên phiên đơn hàng được
+ * định danh bằng người thực hiện, vai trò và dòng đơn hàng PO + Part No.
+ * Mỗi dòng có Quantity và chỉ tiêu lấy mẫu riêng.
  */
 function orderSessionKey(input: {
   userId: string;
   role: "Operator" | "QA";
   poNumber: string;
+  partId: string;
 }): string {
   return [
     input.userId,
     input.role,
-    normalizeBusinessValue(input.poNumber),
+    inspectionOrderKey(input),
   ].join("|");
 }
 
@@ -398,6 +408,7 @@ function upsertOrderSession(
     userId,
     role: inspection.kind,
     poNumber: inspection.poNumber,
+    partId: inspection.partId,
   });
   const existing = inspection.orderSessionId
     ? sessions.find(
@@ -463,11 +474,13 @@ function refreshOrderSessionProgress(
       ? getOperatorOrderProgress(
           inspections,
           inspection.poNumber,
+          inspection.partId,
           inspection.poQuantity,
         )
       : getQaSamplingProgress(
           inspections,
           inspection.poNumber,
+          inspection.partId,
           inspection.productType,
           inspection.poQuantity,
           config,
@@ -486,6 +499,7 @@ function refreshOrderSessionProgress(
             userId,
             role: inspection.kind,
             poNumber: inspection.poNumber,
+            partId: inspection.partId,
           }),
       );
   const target = existing?.qaTarget ?? progress.target;
@@ -568,10 +582,10 @@ function reconcileSubmittedPair(
     operator.templateId !== linkedQa.templateId ||
     operator.results.length !== linkedQa.results.length;
   const hasNg = hasCrossCheckNonConformity(operator, linkedQa);
-  const hasBothSupervisorSignatures = Boolean(
+  const hasBothSupervisorConfirmations = Boolean(
     operator.supervisorSignedAt && linkedQa.supervisorSignedAt,
   );
-  const status: Inspection["status"] = hasBothSupervisorSignatures
+  const status: Inspection["status"] = hasBothSupervisorConfirmations
     ? hasNg
       ? "CrossCheckFailed"
       : "ShipmentOK"
@@ -642,7 +656,7 @@ function reconcileSubmittedPair(
                     : ngDescription,
                 ownerId: operatorSupervisorId,
                 // Mỗi vòng tái kiểm phải chờ lại đủ hai chữ ký Supervisor.
-                status: hasBothSupervisorSignatures
+                status: hasBothSupervisorConfirmations
                   ? "Open" as const
                   : "PendingSignatures" as const,
               }
@@ -673,7 +687,7 @@ function reconcileSubmittedPair(
                     : "ProductFail" as const,
               itemNos: ngItemNos,
               description: ngDescription,
-              status: hasBothSupervisorSignatures
+              status: hasBothSupervisorConfirmations
                 ? "Open" as const
                 : "PendingSignatures" as const,
               ownerId: operatorSupervisorId,
@@ -709,7 +723,7 @@ function reconcileSubmittedPair(
               : item,
           )
         : old.ngCases;
-  const notifications: AppNotification[] = hasNg && hasBothSupervisorSignatures
+  const notifications: AppNotification[] = hasNg && hasBothSupervisorConfirmations
     ? Array.from(
         new Set([
           operator.operatorId,
@@ -1161,7 +1175,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       submitInspection: (inspection, signer) => {
         if (persistenceError)
-          return "Dữ liệu hoặc ảnh chưa được lưu an toàn. Không thể ký gửi lúc này.";
+          return "Dữ liệu hoặc ảnh chưa được lưu an toàn. Không thể gửi lúc này.";
         const storedInspection = state.inspections.find((item) => item.id === inspection.id);
         if (!storedInspection || storedInspection.status !== "Draft")
           return "Bản nháp đã bị hủy hoặc không còn khả dụng. Hãy mở lại phiếu trước khi gửi.";
@@ -1172,7 +1186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           storedInspection.kind !== "Operator" ||
           storedInspection.operatorId !== currentUser.id
         )
-          return "Chỉ đúng Operator tạo phiếu mới có thể ký và gửi phiếu này.";
+          return "Chỉ đúng Operator tạo phiếu mới có thể xác nhận và gửi phiếu này.";
         const sessionError = validateInspectionOrderSession(
           inspection,
           state.orderSessions,
@@ -1201,7 +1215,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               .map((item) => normalizeBusinessValue(item.serial)),
           );
           if (completedSerials.size >= inspection.poQuantity)
-            return `Production Order ${inspection.poNumber} đã đủ ${inspection.poQuantity} sản phẩm Operator.`;
+            return `Dòng đơn hàng ${inspection.poNumber} · ${inspection.partId} đã đủ ${inspection.poQuantity} sản phẩm Operator.`;
         }
         const inspectionItems = state.checklistItems.filter(
           (item) =>
@@ -1215,8 +1229,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           state.config.maxOverallPhotos,
         );
         if (errors.length) return errors[0];
-        if (!inspection.operatorSignatureData)
-          return "Operator chưa ký xác nhận.";
         const supervisor = findAssignedSupervisor(
           state.users,
           inspection.operatorId,
@@ -1269,7 +1281,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             createdAt: eventAt,
           }),
         ]);
-        notify(`${inspection.code} đã được ký và gửi.`);
+        notify(`${inspection.code} đã được xác nhận và gửi.`);
         return null;
       },
       createInspection: (data) => {
@@ -1320,6 +1332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const progress = getOperatorOrderProgress(
           state.inspections,
           data.poNumber,
+          data.partId,
           data.poQuantity,
         );
         if (progress.reserved >= progress.target)
@@ -1504,7 +1517,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       completeQa: (qa, signer) => {
         if (persistenceError)
-          return "Dữ liệu hoặc ảnh chưa được lưu an toàn. Không thể ký gửi lúc này.";
+          return "Dữ liệu hoặc ảnh chưa được lưu an toàn. Không thể gửi lúc này.";
         const storedInspection = state.inspections.find((item) => item.id === qa.id);
         if (!storedInspection || storedInspection.status !== "Draft")
           return "Bản nháp đã bị hủy hoặc không còn khả dụng. Hãy mở lại phiếu trước khi gửi.";
@@ -1515,7 +1528,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           storedInspection.kind !== "QA" ||
           storedInspection.qaId !== currentUser.id
         )
-          return "Chỉ đúng QA tạo phiếu mới có thể ký và gửi phiếu này.";
+          return "Chỉ đúng QA tạo phiếu mới có thể xác nhận và gửi phiếu này.";
         const sessionError = validateInspectionOrderSession(
           qa,
           state.orderSessions,
@@ -1541,7 +1554,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           state.config.maxOverallPhotos,
         );
         if (errors.length) return errors[0];
-        if (!qa.qaSignatureData) return "QA chưa ký xác nhận.";
         const qaSupervisor = findAssignedSupervisor(state.users, signer);
         if (!qaSupervisor)
           return `QA ${signer} chưa được gán Supervisor đang hoạt động.`;
@@ -1686,17 +1698,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         );
         return fresh;
       },
-      signSupervisor: (inspectionId, signerId, signatureData) => {
+      signSupervisor: (inspectionId, signerId) => {
         if (persistenceError)
-          return "Dữ liệu chưa được lưu an toàn. Không thể ký xác nhận lúc này.";
+          return "Dữ liệu chưa được lưu an toàn. Không thể xác nhận lúc này.";
         const inspection = state.inspections.find(
           (item) => item.id === inspectionId,
         );
         if (!inspection) return "Không tìm thấy phiếu cần xác nhận.";
         if (!inspection.signedAt)
-          return "Người kiểm tra chưa ký và gửi phiếu này.";
+          return "Người kiểm tra chưa xác nhận và gửi phiếu này.";
         if (["Draft", "Cancelled", "Voided", "ShipmentOK"].includes(inspection.status))
-          return "Phiếu ở trạng thái hiện tại không thể được Supervisor ký xác nhận.";
+          return "Phiếu ở trạng thái hiện tại không thể được Supervisor xác nhận.";
         const supervisor = state.users.find(
           (user) => user.id === signerId && user.active,
         );
@@ -1705,20 +1717,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ? "SupervisorOperator"
             : "SupervisorQA";
         if (!currentUser || currentUser.id !== signerId)
-          return "Bạn không thể ký thay Supervisor khác.";
+          return "Bạn không thể xác nhận thay Supervisor khác.";
         if (currentUser.role !== expectedRole)
-          return `Vai trò hiện tại không được phép ký phiếu ${inspection.kind}.`;
+          return `Vai trò hiện tại không được phép xác nhận phiếu ${inspection.kind}.`;
         if (supervisor?.role !== expectedRole)
-          return `Chỉ ${expectedRole === "SupervisorOperator" ? "Supervisor Operator" : "Supervisor QA"} được ký phiếu này.`;
+          return `Chỉ ${expectedRole === "SupervisorOperator" ? "Supervisor Operator" : "Supervisor QA"} được xác nhận phiếu này.`;
         if (inspection.approverId !== signerId)
           return "Phiếu này được phân công cho Supervisor khác.";
         if (inspection.supervisorSignedAt)
-          return "Supervisor đã ký xác nhận phiếu này.";
-        if (!signatureData) return "Chưa có chữ ký Supervisor.";
+          return "Supervisor đã xác nhận phiếu này.";
         const supervisorSignedAt = new Date().toISOString();
         const signedInspection: Inspection = {
           ...inspection,
-          supervisorSignatureData: signatureData,
           supervisorSignedAt,
           updatedAt: supervisorSignedAt,
         };
@@ -1758,10 +1768,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       transferPendingApproval: (inspectionId, newSupervisorId, reason) => {
         if (currentUser?.role !== "Admin")
-          return "Chi Quan tri vien duoc chuyen nguoi ky.";
+          return "Chi Quan tri vien duoc chuyen nguoi xac nhan.";
         const inspection = state.inspections.find((item) => item.id === inspectionId);
         if (!inspection) return "Khong tim thay phieu.";
-        if (!reason.trim()) return "Can nhap ly do chuyen nguoi ky.";
+        if (!reason.trim()) return "Can nhap ly do chuyen nguoi xac nhan.";
         const replacement = state.users.find(
           (user) => user.id === newSupervisorId,
         );
@@ -1799,7 +1809,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ),
           ],
         }));
-        notify(`Đã chuyển người ký phiếu ${inspection.code} sang ${replacement.id}.`);
+        notify(`Đã chuyển người xác nhận phiếu ${inspection.code} sang ${replacement.id}.`);
         return null;
       },
       updateConfig: (patch) =>
@@ -1819,7 +1829,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             inspection.status !== "Voided",
         );
         if (target.active && pendingApproval) {
-          return `Không thể khóa ${id}: còn phiếu chờ ký. Hãy chuyển người ký trước.`;
+          return `Không thể khóa ${id}: còn phiếu chờ xác nhận. Hãy chuyển người xác nhận trước.`;
         }
         if (!target.active) {
           const lineActive = state.productionLines.some(
@@ -1857,7 +1867,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             inspection.status !== "Voided",
         );
         if (isSupervisorRole(current.role) && current.role !== role && pendingApproval) {
-          return `Không thể đổi vai trò ${id}: còn phiếu chờ ký. Hãy chuyển người ký trước.`;
+          return `Không thể đổi vai trò ${id}: còn phiếu chờ xác nhận. Hãy chuyển người xác nhận trước.`;
         }
         setState((old) => ({
           ...old,
@@ -1986,7 +1996,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               inspection.status !== "Voided",
           )
         )
-          return "Khong the doi vai tro: con phieu cho ky. Hay chuyen nguoi ky truoc.";
+          return "Khong the doi vai tro: con phieu cho xac nhan. Hay chuyen nguoi xac nhan truoc.";
         const normalized = {
           ...updated,
           name: updated.name.trim(),

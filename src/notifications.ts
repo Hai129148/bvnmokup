@@ -73,9 +73,9 @@ function notificationDetail(input: NotificationInput): string {
   if (input.detail) return input.detail;
   switch (input.type) {
     case "SupervisorConfirmationRequested":
-      return "Đã gửi, chờ Supervisor ký xác nhận";
+      return "Đã gửi, chờ Supervisor xác nhận";
     case "SupervisorConfirmationOverdue":
-      return `Chờ Supervisor ký quá ${input.overdueHours ?? 0} giờ`;
+      return `Chờ Supervisor xác nhận quá ${input.overdueHours ?? 0} giờ`;
     case "NgOpened":
       return "Có sai khác hoặc điểm Fail cần kiểm tra lại";
     case "ReinspectionRequested":

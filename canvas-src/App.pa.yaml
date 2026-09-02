@@ -1,0 +1,312 @@
+App:
+  Properties:
+    Formulas: |-
+      =// ============================================================
+      // BVN Online Checklist 16 Point — design tokens (DESIGN_TOKENS.md)
+      // 66 tokens: 37 colours, 9 spacings, 4 radii, 8 type sizes, 8 sizes.
+      // Never write a raw hex value on a control. Use these names.
+      // ============================================================
+
+      // ---- Màu: bề mặt và nền ----
+      clrSurface        = ColorValue("#ffffff");
+      clrTextInverse    = ColorValue("#ffffff");
+      clrCanvas         = ColorValue("#f5f7fa");
+      clrNavy50         = ColorValue("#f3f7fb");
+      clrSurfaceAlt     = ColorValue("#edf1f5");
+      // Hover hàng bảng: lớp phủ nằm TRÊN chữ nên phải trong suốt; phủ lên clrSurface ra đúng clrCanvas #f5f7fa (tbody tr:hover)
+      clrRowHover       = RGBA(5, 55, 130, 0.04);
+
+      // ---- Màu: đường viền ----
+      clrBorderSubtle   = ColorValue("#e6ebf0");
+      clrBorder         = ColorValue("#d7dee8");
+      clrBorderStrong   = ColorValue("#bdc9d5");
+      clrNavy300        = ColorValue("#9fb4c9");
+
+      // ---- Màu: navy thương hiệu ----
+      clrNavy700        = ColorValue("#1b4b7a");
+      clrNavy800        = ColorValue("#12365e");
+      clrNavy900        = ColorValue("#0b2341");
+      clrNavy950        = ColorValue("#081a2f");
+      clrSelected       = ColorValue("#ddebfa");
+
+      // ---- Màu: nhấn ----
+      clrAccent         = ColorValue("#2672b9");
+      clrAccentStrong   = ColorValue("#245d9d");
+      clrFocus          = ColorValue("#6fa7db");
+
+      // ---- Màu: chữ ----
+      clrTextPrimary    = ColorValue("#142033");
+      clrTextSecondary  = ColorValue("#35465a");
+      clrTextTertiary   = ColorValue("#526477");
+      clrTextMuted      = ColorValue("#657287");
+      clrTextFaint      = ColorValue("#8491a0");
+
+      // ---- Màu: thành công ----
+      clrSuccess        = ColorValue("#0b8f87");
+      clrSuccessText    = ColorValue("#08766f");
+      clrSuccessBorder  = ColorValue("#a9d8d0");
+      clrSuccessBg      = ColorValue("#e3f6f2");
+
+      // ---- Màu: cảnh báo ----
+      clrWarning        = ColorValue("#b7791f");
+      clrWarningText    = ColorValue("#8c5d13");
+      clrWarningBorder  = ColorValue("#efd5a6");
+      clrWarningBg      = ColorValue("#fff0d5");
+
+      // ---- Màu: lỗi / không đạt ----
+      clrDanger         = ColorValue("#c43d3d");
+      clrDangerText     = ColorValue("#a62d2d");
+      clrDangerBorder   = ColorValue("#e8b7b7");
+      clrDangerBg       = ColorValue("#fde8e8");
+
+      // ---- Màu: phủ / bóng ----
+      clrOverlay        = RGBA(6, 21, 37, 0.6);
+      clrShadow         = RGBA(0, 0, 0, 0.33);
+
+      // ---- Khoảng cách ----
+      spc4 = 4;
+      spc8 = 8;
+      spc12 = 12;
+      spc16 = 16;
+      spc20 = 20;
+      spc24 = 24;
+      spc32 = 32;
+      spc40 = 40;
+      spc48 = 48;
+
+      // ---- Bo góc ----
+      radSm = 4;
+      radMd = 8;
+      radLg = 12;
+      radPill = 999;
+
+      // ---- Cỡ chữ ----
+      fntMicro = 9;
+      fntCaption = 10;
+      fntLabel = 11;
+      fntBody = 12;
+      fntBodyLarge = 15;
+      fntH3 = 18;
+      fntH2 = 24;
+      fntH1 = 32;
+
+      // ---- Kích thước cấu trúc ----
+      szSidebar       = 232;
+      szSidebarRail   = 78;
+      szTopbar        = 68;
+      szTopbarCompact = 60;
+      szInput         = 46;
+      szTouchTarget   = 44;
+      szFilterCell    = 200;                         // LayoutMinWidth chung cho MỌI ô trong thanh lọc (FilterBarH)
+      szScrollbar     = 20;                          // trừ hao thanh cuộn dọc của conXxxContent
+      szKpiCard       = 4 * szTouchTarget;           // 176: du cho caption 3 dong (ban Supervisor dai hon)
+
+      // ============================================================
+      // Chuỗi thương hiệu dùng chung trên mọi topbar
+      // ============================================================
+      WordMark      = "BVN · ONLINE CHECKLIST QUALITY CONTROL";
+      // LUU Y: named formula danh gia App.Width theo be rong THIET KE, khong phan ung
+      // theo be rong that -> khong dat breakpoint o named formula. Vung noi dung rong
+      // hon sidebar 232px, nen nguong trong noi dung duoc quy doi: 900->1132, 1180->1412.
+
+      WordMarkShort = "BVN";
+      WordMarkTwoLine = "BVN  ·  ONLINE CHECKLIST" & Char(10) & "QUALITY CONTROL";
+
+      // Ten thu tieng Viet: player khong ap [$-vi-VN] cho "dddd" nen phai anh xa tay
+      VnWeekday(d: Date): Text =
+        Switch(Weekday(d),
+          1, "CHỦ NHẬT", 2, "THỨ HAI", 3, "THỨ BA", 4, "THỨ TƯ",
+          5, "THỨ NĂM", 6, "THỨ SÁU", "THỨ BẢY");
+
+      // ============================================================
+      // Phân quyền: navByRole + routeAccessByRole gộp thành một bảng phẳng
+      // InMenu = hiện trên thanh điều hướng; CanOpen = mở được bằng deep link
+      // ============================================================
+      RouteAccess =
+        Table(
+          { Role: "Operator", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
+          { Role: "Operator", Ord: 2, RouteKey: "new", Label: "Kiểm tra", InMenu: true, CanOpen: true },
+          { Role: "Operator", Ord: 3, RouteKey: "history", Label: "Lịch sử", InMenu: true, CanOpen: true },
+          { Role: "Operator", Ord: 4, RouteKey: "inspection", Label: "Phiếu kiểm tra", InMenu: false, CanOpen: true },
+          { Role: "Operator", Ord: 5, RouteKey: "ng", Label: "Quản lý NG", InMenu: false, CanOpen: true },
+          { Role: "QA", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
+          { Role: "QA", Ord: 2, RouteKey: "qa-queue", Label: "Kiểm tra QA", InMenu: true, CanOpen: true },
+          { Role: "QA", Ord: 3, RouteKey: "history", Label: "Lịch sử", InMenu: true, CanOpen: true },
+          { Role: "QA", Ord: 4, RouteKey: "qa-inspection", Label: "Đối chiếu QA", InMenu: false, CanOpen: true },
+          { Role: "QA", Ord: 5, RouteKey: "ng", Label: "Quản lý NG", InMenu: false, CanOpen: true },
+          { Role: "SupervisorOperator", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
+          { Role: "SupervisorOperator", Ord: 2, RouteKey: "approval", Label: "Xác nhận phiếu", InMenu: true, CanOpen: true },
+          { Role: "SupervisorOperator", Ord: 3, RouteKey: "notifications", Label: "Thông báo", InMenu: true, CanOpen: true },
+          { Role: "SupervisorOperator", Ord: 4, RouteKey: "history", Label: "Lịch sử", InMenu: true, CanOpen: true },
+          { Role: "SupervisorOperator", Ord: 5, RouteKey: "ng", Label: "Quản lý NG", InMenu: false, CanOpen: true },
+          { Role: "SupervisorOperator", Ord: 6, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
+          { Role: "SupervisorQA", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
+          { Role: "SupervisorQA", Ord: 2, RouteKey: "approval", Label: "Xác nhận phiếu", InMenu: true, CanOpen: true },
+          { Role: "SupervisorQA", Ord: 3, RouteKey: "notifications", Label: "Thông báo", InMenu: true, CanOpen: true },
+          { Role: "SupervisorQA", Ord: 4, RouteKey: "history", Label: "Lịch sử", InMenu: true, CanOpen: true },
+          { Role: "SupervisorQA", Ord: 5, RouteKey: "ng", Label: "Quản lý NG", InMenu: false, CanOpen: true },
+          { Role: "SupervisorQA", Ord: 6, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
+          { Role: "QualityManager", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
+          { Role: "QualityManager", Ord: 2, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
+          { Role: "ProductionManager", Ord: 1, RouteKey: "dashboard", Label: "Tổng quan", InMenu: true, CanOpen: true },
+          { Role: "ProductionManager", Ord: 2, RouteKey: "reports", Label: "Báo cáo", InMenu: true, CanOpen: true },
+          { Role: "Admin", Ord: 1, RouteKey: "templates", Label: "Mẫu checklist", InMenu: true, CanOpen: true },
+          { Role: "Admin", Ord: 2, RouteKey: "admin", Label: "Quản trị", InMenu: true, CanOpen: true }
+        );
+
+      CanSeeMenu(role: Text, route: Text): Boolean =
+        !IsBlank(LookUp(RouteAccess, Role = role && RouteKey = route && InMenu));
+
+      CanOpenRoute(role: Text, route: Text): Boolean =
+        !IsBlank(LookUp(RouteAccess, Role = role && RouteKey = route && CanOpen));
+
+      // ============================================================
+      // Nhãn tiếng Việt — trích nguyên văn SCREEN_MAP.md
+      // ============================================================
+      RoleLabel(role: Text): Text =
+        Switch(
+          role,
+          "Operator", "Nhân viên kiểm tra",
+          "QA", "QA",
+          "SupervisorOperator", "Giám sát Operator",
+          "SupervisorQA", "Giám sát QA",
+          "QualityManager", "Quản lý chất lượng",
+          "ProductionManager", "Quản lý sản xuất",
+          "Admin", "Quản trị viên",
+          ""
+        );
+
+      StatusLabel(code: Text): Text =
+        Switch(
+          code,
+          "Draft", "Bản nháp",
+          "Cancelled", "Đã hủy",
+          "Voided", "Đã vô hiệu",
+          "Submitted", "Chờ đối ứng",
+          "CrossCheckFailed", "NG đang mở",
+          "PendingSupervisorConfirmation", "Đã đối chiếu · Chờ Supervisor",
+          "ShipmentOK", "Shipment OK",
+          ""
+        );
+
+      StatusTone(code: Text): Text =
+        Switch(
+          code,
+          "Submitted", "info",
+          "PendingSupervisorConfirmation", "warn",
+          "CrossCheckFailed", "danger",
+          "ShipmentOK", "ok",
+          "Cancelled", "muted",
+          "Voided", "muted",
+          "neutral"
+        );
+
+      // ---- Chip trạng thái theo web (src/App.tsx InspectionWorkflowStatus) ----
+      IsTerminalStatus(s: Text): Boolean =
+        s = "Draft" || s = "Cancelled" || s = "Voided" || s = "ShipmentOK";
+
+      // Chip 1 — cặp Operator/QA
+      PairLabel(s: Text): Text =
+        Switch(s, "Submitted", "Chờ đối ứng", "CrossCheckFailed", "NG đang mở", "Đã đối chiếu");
+
+      PairTone(s: Text): Text = If(s = "CrossCheckFailed", "danger", "info");
+
+      Chip1Label(s: Text): Text = If(IsTerminalStatus(s), StatusLabel(s), PairLabel(s));
+
+      Chip1Tone(s: Text): Text = If(IsTerminalStatus(s), StatusTone(s), PairTone(s));
+
+      // Chip 2 — Supervisor: mine = phiếu này, other = phiếu đối ứng, otherSubmitted = đối ứng đã ký gửi
+      SupLabel(mine: DateTime, other: DateTime, otherSubmitted: DateTime): Text =
+        With({ n: If(IsBlank(mine), 0, 1) + If(IsBlank(other), 0, 1) },
+          If(!IsBlank(otherSubmitted),
+             If(n = 2, "Supervisor 2/2", "Chờ Supervisor · " & n & "/2"),
+             If(IsBlank(mine), "Chờ Supervisor", "Supervisor đã xác nhận")));
+
+      SupTone(mine: DateTime, other: DateTime, otherSubmitted: DateTime): Text =
+        If((!IsBlank(otherSubmitted) && !IsBlank(mine) && !IsBlank(other))
+           || (IsBlank(otherSubmitted) && !IsBlank(mine)), "done", "warn");
+
+      // Bề rộng pill fntCaption Bold ≈ 6 px/ký tự + padding hai bên
+      PillW(t: Text): Number = Len(t) * 6 + 2 * spc8;
+
+      NotifTypeLabel(code: Text): Text =
+        Switch(
+          code,
+          "SupervisorConfirmationRequested", "Chờ xác nhận",
+          "SupervisorConfirmationOverdue", "Xác nhận quá hạn",
+          "NgOpened", "NG mới",
+          "ReinspectionRequested", "Kiểm tra lại",
+          "ShipmentOK", "Shipment OK",
+          ""
+        );
+
+      NgReasonLabel(code: Text): Text =
+        Switch(
+          code,
+          "Both", "Sai khác và có Fail",
+          "Mismatch", "Kết quả Operator/QA khác nhau",
+          "Fail", "Sản phẩm còn Fail",
+          "Dữ liệu lịch sử"
+        );
+
+      TemplateStateLabel(published: Boolean, archived: Boolean): Text =
+        If(archived, "Đã lưu trữ", If(published, "Đang áp dụng", "Bản nháp"));
+
+      // ============================================================
+      // Màu theo tone — "neutral" / "ok" / "warn" / "danger" / "info" (chờ đối ứng) / "done" (đã xác nhận) / "muted" (hủy, vô hiệu)
+      // ============================================================
+      ToneFill(tone: Text): Color =
+        Switch(tone, "ok", clrSuccessBg, "warn", clrWarningBg, "danger", clrDangerBg,
+                     "info", clrSelected, "done", clrBorderSubtle, "muted", clrBorderSubtle, clrSurfaceAlt);
+
+      ToneText(tone: Text): Color =
+        Switch(tone, "ok", clrSuccessText, "warn", clrWarningText, "danger", clrDangerText,
+                     "info", clrAccentStrong, "done", clrTextSecondary, clrTextTertiary);
+
+      ToneBorder(tone: Text): Color =
+        Switch(tone, "ok", clrSuccessBorder, "warn", clrWarningBorder, "danger", clrDangerBorder,
+                     "info", clrBorderStrong, clrBorder);
+
+      // ============================================================
+      // Tiện ích hiển thị
+      // ============================================================
+      Pad2(n: Number): Text = Right("00" & Text(n), 2);
+
+      Vn(t: DateTime): Text = Text(t, "dd/mm/yyyy hh:mm");
+
+      VnDate(t: DateTime): Text = Text(t, "dd/mm/yyyy");
+
+      // Chiều cao thanh lọc (khớp cách flexbox ngắt dòng: mọi ô cùng LayoutMinWidth = szFilterCell)
+      // cw = bề rộng TRONG của thanh (đã trừ padding), n = số ô kể cả ô nút "Xóa lọc"
+      FilterBarH(cw: Number, n: Number): Number =
+        With({ perRow: Max(1, RoundDown((cw + spc12) / (szFilterCell + spc12), 0)) },
+          With({ rows: RoundUp(n / perRow, 0) },
+            rows * (16 + spc4 + szInput) + (rows - 1) * spc12 + 2 * spc12));
+    OnStart: |-
+      =Concurrent(
+        Set(gblConfig, First('BVN App Configs')),
+        ClearCollect(colLines, Filter('BVN Lines', statecode = 'Status (BVN Lines)'.Active)),
+        ClearCollect(colShifts, Filter('BVN Shifts', statecode = 'Status (BVN Shifts)'.Active)),
+        ClearCollect(colSamplingRules, Filter('Sampling Rules', statecode = 'Status (Sampling Rules)'.Active))
+      );
+      Set(gblMaxPhotos, Coalesce(gblConfig.bvnv2_maxphotos, 3));
+      Set(gblMaxOverallPhotos, Coalesce(gblConfig.bvnv2_maxoverallphotos, 6));
+      Set(gblEscalationHours, Coalesce(gblConfig.bvnv2_approvalescalationhours, 8));
+      Set(gblCurrentUser, LookUp('User Profiles', bvnv2_employeecodenorm = "__NO_SESSION__"));
+      Set(gblUserId, "");
+      Set(gblRole, "");
+      Set(gblSignedIn, false);
+      Set(gblLineName, "");
+      Set(gblShiftName, "");
+      Set(gblDraftSaveError, "");
+      Set(gblPersistenceError, "");
+      Set(gblCtxInspectionId, "");
+      Set(gblCtxNgId, "");
+      Set(gblCtxRepeatFromId, "");
+      Set(gblCtxDetailId, "");
+      Set(gblCtxHistoryPreset, "");
+      Set(gblCtxFocusInspectionId, "");
+      Set(gblCtxRecordId, "")
+    SizeBreakpoints: =[640, 900, 1180]
+    StartScreen: =ScrLogin
+    Theme: =PowerAppsTheme

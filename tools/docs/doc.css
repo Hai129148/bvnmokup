@@ -1,0 +1,283 @@
+/* Print stylesheet for the BVN Online Checklist documentation set.
+   Targets A4 via Chrome's page.pdf(); the header/footer templates are supplied
+   by build-docs.mjs, so this file only styles the document body. */
+
+:root {
+  --navy: #0f2a4d;
+  --navy-soft: #1c3f6e;
+  --ink: #16202c;
+  --muted: #5a6672;
+  --rule: #d7dee7;
+  --surface: #f4f7fb;
+  --accent: #0b6bcb;
+  --ok: #127a4a;
+  --warn: #a35a00;
+  --bad: #b3261e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ---------- Headings ---------- */
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+  color: var(--navy);
+  line-height: 1.25;
+  margin: 1.4em 0 0.5em;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+h1 {
+  font-size: 21pt;
+  margin-top: 0;
+  padding-bottom: 0.3em;
+  border-bottom: 2.5px solid var(--navy);
+}
+
+h2 {
+  font-size: 15pt;
+  margin-top: 1.7em;
+  padding-bottom: 0.22em;
+  border-bottom: 1px solid var(--rule);
+}
+
+h3 {
+  font-size: 12.5pt;
+  color: var(--navy-soft);
+}
+
+h4 {
+  font-size: 11pt;
+  color: var(--navy-soft);
+}
+
+h2 + h3,
+h3 + h4,
+h1 + h2 {
+  margin-top: 0.9em;
+}
+
+p,
+ul,
+ol {
+  margin: 0.55em 0;
+  orphans: 3;
+  widows: 3;
+}
+
+li {
+  margin: 0.2em 0;
+}
+
+li > ul,
+li > ol {
+  margin: 0.15em 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+strong {
+  color: var(--navy);
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 1.6em 0;
+}
+
+/* ---------- Code ---------- */
+
+code {
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 0.88em;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 0.05em 0.32em;
+  word-break: break-word;
+}
+
+pre {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--navy-soft);
+  border-radius: 4px;
+  padding: 0.7em 0.9em;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 8.8pt;
+  line-height: 1.45;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 1em;
+}
+
+/* ---------- Tables ---------- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9em 0;
+  font-size: 9pt;
+  table-layout: auto;
+}
+
+th,
+td {
+  border: 1px solid var(--rule);
+  padding: 0.38em 0.55em;
+  text-align: left;
+  vertical-align: top;
+  /* The Dataverse dictionary has long logical names; allow them to wrap
+     instead of pushing the table past the A4 margin. */
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+th {
+  background: var(--navy);
+  color: #fff;
+  font-weight: 600;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+tbody tr:nth-child(even) {
+  background: #f7f9fc;
+}
+
+tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+thead {
+  display: table-header-group;
+}
+
+table code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 0.95em;
+}
+
+/* ---------- Blockquotes / callouts ---------- */
+
+blockquote {
+  margin: 0.9em 0;
+  padding: 0.55em 0.9em;
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+blockquote p {
+  margin: 0.25em 0;
+}
+
+/* ---------- Mermaid ---------- */
+
+.mermaid {
+  background: none;
+  border: 0;
+  padding: 0.6em 0;
+  margin: 1em 0;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  white-space: normal;
+}
+
+.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* A diagram that failed to render must be obvious, not silently blank. */
+.mermaid-error {
+  border: 2px solid var(--bad);
+  background: #fdf1f0;
+  color: var(--bad);
+  padding: 0.8em;
+  font-size: 9pt;
+  white-space: pre-wrap;
+}
+
+/* ---------- Combined-document structure ---------- */
+
+.doc-section {
+  page-break-before: always;
+  break-before: page;
+}
+
+.doc-section:first-of-type {
+  page-break-before: auto;
+  break-before: auto;
+}
+
+.toc-page {
+  page-break-after: always;
+  break-after: page;
+}
+
+.toc-page h1 {
+  margin-bottom: 0.8em;
+}
+
+.toc-group {
+  margin: 1.1em 0 0.4em;
+  font-weight: 600;
+  color: var(--navy);
+  font-size: 11.5pt;
+}
+
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 0.4em;
+}
+
+.toc-list li {
+  padding: 0.16em 0;
+  border-bottom: 1px dotted var(--rule);
+}
+
+.title-block {
+  margin-bottom: 1.6em;
+}
+
+.title-block .subtitle {
+  color: var(--muted);
+  font-size: 10pt;
+  margin-top: 0.3em;
+}

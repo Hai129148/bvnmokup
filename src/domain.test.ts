@@ -18,6 +18,7 @@ import {
   countUniqueFailuresByChecklistItem,
   evidenceQueueBlockReason,
   findInspectionCounterpart,
+  findInspectionsAwaitingCounterpart,
   findAssignedSupervisor,
   getOperatorOrderProgress,
   getQaSamplingProgress,
@@ -122,7 +123,8 @@ describe("nghiệp vụ checklist", () => {
     expect(findInspectionCounterpart([voidedQa, operator], operator)).toBeUndefined();
     expect(findInspectionCounterpart([voidedQa, freshQa, operator], operator)?.id).toBe(freshQa.id);
     expect(
-      getQaSamplingProgress([voidedQa], "PO-VOID-001", "GearBox", 10, config).reserved,
+      getQaSamplingProgress([voidedQa], "PO-VOID-001", "MTR-A", "GearBox", 10, config)
+        .reserved,
     ).toBe(0);
     expect(latestConfirmedProductQualityUnits([voidedQa])).toEqual([]);
   });
@@ -859,6 +861,7 @@ describe("nghiệp vụ checklist", () => {
       getQaSamplingProgress(
         [qaFirst, duplicateSerial, draftSecondSample, reinspection],
         "PO-QA-FIRST",
+        qaFirst.partId,
         "Motor",
         20,
         config,
@@ -928,6 +931,62 @@ describe("nghiệp vụ checklist", () => {
     expect(canMarkShipmentOk(op, qa)).toBe(false);
   });
 
+  it("template nằm trong khóa ghép cặp nên hai phiếu lệch template không đối chiếu", () => {
+    const op = makeInspection("TEMPLATE-PAIR-001", "Operator", {
+      poNumber: "PO-TEMPLATE-PAIR-001",
+      signedAt: "2026-08-26T08:00:00.000Z",
+    });
+    const qa = makeInspection("TEMPLATE-PAIR-001", "QA", {
+      poNumber: "PO-TEMPLATE-PAIR-001",
+      templateId: "TPL-OTHER",
+      signedAt: "2026-08-26T08:10:00.000Z",
+    });
+
+    expect(findInspectionCounterpart([op, qa], op)).toBeUndefined();
+    expect(findInspectionCounterpart([op, qa], qa)).toBeUndefined();
+  });
+
+  it("phiếu đã gửi mà không ghép được cặp phải hiện ra là đang chờ đối ứng", () => {
+    const op = makeInspection("AWAIT-001", "Operator", {
+      poNumber: "PO-AWAIT-001",
+      signedAt: "2026-08-26T08:00:00.000Z",
+    });
+    const qa = makeInspection("AWAIT-001", "QA", {
+      poNumber: "PO-AWAIT-001",
+      templateId: "TPL-OTHER",
+      signedAt: "2026-08-26T08:10:00.000Z",
+    });
+    const awaiting = findInspectionsAwaitingCounterpart(
+      [op, qa],
+      config,
+      new Date("2026-08-26T09:00:00.000Z"),
+    );
+
+    expect(awaiting.map((entry) => entry.inspection.id).sort()).toEqual(
+      [op.id, qa.id].sort(),
+    );
+    expect(awaiting[0].blockedBy?.id).toBeDefined();
+  });
+
+  it("không báo chờ đối ứng khi cặp cùng template vừa được gửi", () => {
+    const op = makeInspection("AWAIT-002", "Operator", {
+      poNumber: "PO-AWAIT-002",
+      signedAt: "2026-08-26T08:00:00.000Z",
+    });
+    const qa = makeInspection("AWAIT-002", "QA", {
+      poNumber: "PO-AWAIT-002",
+      signedAt: "2026-08-26T08:10:00.000Z",
+    });
+
+    expect(
+      findInspectionsAwaitingCounterpart(
+        [op, qa],
+        config,
+        new Date("2026-08-26T09:00:00.000Z"),
+      ),
+    ).toEqual([]);
+  });
+
   it("service chỉ cho một người giữ alternate key khi hai người tạo đồng thời", () => {
     const keys = new Set<string>();
     const candidate = {
@@ -943,27 +1002,29 @@ describe("nghiệp vụ checklist", () => {
     ).toBe(true);
   });
 
-  it("gộp Quantity theo Production Order vì mỗi PO chỉ có một Part No", () => {
-    const firstSerial = makeInspection("SER-A", "Operator", {
+  it("tách Quantity theo từng dòng PO + Part No. (BRD v0.3 FR-10)", () => {
+    const firstLine = makeInspection("SER-A", "Operator", {
       poNumber: "PO-MULTI",
       partId: "PART-A",
       poQuantity: 8,
       signedAt: "2026-08-25T08:00:00.000Z",
     });
-    // Dữ liệu lệch Part No. vẫn phải rơi vào đúng một chỉ tiêu của PO,
-    // thay vì lặng lẽ tách thành hai dòng đơn hàng như quy tắc cũ.
-    const mistypedPart = makeInspection("SER-B", "Operator", {
+    // Một PO mang nhiều Part No.; mỗi dòng có chỉ tiêu riêng.
+    const secondLine = makeInspection("SER-B", "Operator", {
       poNumber: "PO-MULTI",
       partId: "PART-B",
-      poQuantity: 8,
+      poQuantity: 5,
       signedAt: "2026-08-25T08:00:00.000Z",
     });
-    expect(inspectionOrderKey(firstSerial)).toBe(
-      inspectionOrderKey(mistypedPart),
+    expect(inspectionOrderKey(firstLine)).not.toBe(
+      inspectionOrderKey(secondLine),
     );
     expect(
-      getOperatorOrderProgress([firstSerial, mistypedPart], "PO-MULTI", 8),
-    ).toMatchObject({ completed: 2, reserved: 2, target: 8 });
+      getOperatorOrderProgress([firstLine, secondLine], "PO-MULTI", "PART-A", 8),
+    ).toMatchObject({ completed: 1, reserved: 1, target: 8 });
+    expect(
+      getOperatorOrderProgress([firstLine, secondLine], "PO-MULTI", "PART-B", 5),
+    ).toMatchObject({ completed: 1, reserved: 1, target: 5 });
   });
 
   it("trả về null khi Production Order chưa có phiếu nào", () => {
@@ -981,23 +1042,27 @@ describe("nghiệp vụ checklist", () => {
     expect(validateOrderConsistency([otherOrder], input)).toBeNull();
   });
 
-  it("chặn nhập hai Part No. khác nhau cho cùng một Production Order", () => {
+  it("cho phép nhiều Part No. trên một Production Order (BRD v0.3 FR-10)", () => {
     const existing = makeInspection("SER-ONE-PART", "Operator", {
       poNumber: "PO-ONE-PART",
       partId: "PART-A",
       poQuantity: 12,
     });
-    // Ràng buộc chính: mỗi Production Order chỉ gắn với đúng một Part No.,
-    // và thông điệp phải nêu Part No. đã ghi nhận để người nhập sửa đúng chỗ.
-    const error = validateOrderConsistency([existing], {
-      ...existing,
-      partId: "PART-B",
-    });
-    expect(error).toContain("PART-A");
-    expect(error).toContain("Part No.");
+    // Part No. khác trên cùng PO là một dòng đơn hàng mới, không còn bị chặn.
+    expect(
+      validateOrderConsistency([existing], { ...existing, partId: "PART-B" }),
+    ).toBeNull();
+    // Cùng dòng đơn hàng thì vẫn phải thống nhất, và so sánh không phân biệt hoa thường.
     expect(
       validateOrderConsistency([existing], { ...existing, partId: "part-a" }),
     ).toBeNull();
+    expect(
+      validateOrderConsistency([existing], {
+        ...existing,
+        partId: "part-a",
+        poQuantity: 30,
+      }),
+    ).toContain("Quantity");
   });
 
   it("bắt các trường đầu phiếu của cùng Production Order phải thống nhất", () => {
@@ -1033,7 +1098,7 @@ describe("nghiệp vụ checklist", () => {
     expect(validateOrderConsistency([existing], existing)).toBeNull();
   });
 
-  it("bỏ qua phiếu Cancelled và Voided khi tìm phiếu tham chiếu của PO", () => {
+  it("bỏ qua phiếu Cancelled và Voided khi tìm phiếu tham chiếu của dòng đơn hàng", () => {
     const cancelled = makeInspection("SER-ORDER-CANCELLED", "Operator", {
       poNumber: "PO-ORDER-STALE",
       partId: "PART-OLD",
@@ -1046,7 +1111,9 @@ describe("nghiệp vụ checklist", () => {
       poQuantity: 12,
       status: "Voided",
     });
-    const input = { ...cancelled, partId: "PART-NEW", status: "Draft" as const };
+    // Cùng dòng PO + Part No. nhưng Quantity khác: chỉ phiếu còn hiệu lực mới
+    // được dùng làm tham chiếu.
+    const input = { ...cancelled, poQuantity: 30, status: "Draft" as const };
     expect(validateOrderConsistency([cancelled, voided], input)).toBeNull();
     expect(
       validateOrderConsistency(
@@ -1057,7 +1124,7 @@ describe("nghiệp vụ checklist", () => {
         ],
         input,
       ),
-    ).toContain("PART-OLD");
+    ).toContain("12");
   });
 
   it("không so sánh phiếu đang sửa với chính nó", () => {
@@ -1067,8 +1134,8 @@ describe("nghiệp vụ checklist", () => {
       partId: "PART-SELF",
       poQuantity: 12,
     });
-    const changed = { ...editing, partId: "PART-SELF-2" };
-    expect(validateOrderConsistency([editing], changed)).toContain("PART-SELF");
+    const changed = { ...editing, poQuantity: 30 };
+    expect(validateOrderConsistency([editing], changed)).toContain("Quantity");
     expect(validateOrderConsistency([editing], changed, editing.id)).toBeNull();
   });
 
@@ -1094,6 +1161,7 @@ describe("nghiệp vụ checklist", () => {
       getOperatorOrderProgress(
         [activeDraft, manuallyCancelledDraft, cancelledDraft],
         "PO-DRAFT",
+        activeDraft.partId,
         10,
       ),
     ).toMatchObject({ completed: 0, reserved: 1, target: 10 });
@@ -1186,7 +1254,7 @@ describe("nghiệp vụ checklist", () => {
     );
 
     expect(validatePendingApprovalTransfer(inspection, opSupervisor)).toContain(
-      "người ký hiện tại",
+      "người xác nhận hiện tại",
     );
     expect(validatePendingApprovalTransfer(inspection, qaSupervisor)).toContain(
       "không hợp lệ",

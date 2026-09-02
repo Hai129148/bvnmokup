@@ -22,6 +22,7 @@ import {
   countUniqueFailuresByChecklistItem,
   evidenceQueueBlockReason,
   findInspectionCounterpart,
+  findInspectionsAwaitingCounterpart,
   getQaSamplingProgress,
   getOperatorOrderProgress,
   hasFailedResult,
@@ -40,7 +41,11 @@ import {
   validateOrderConsistency,
   validateResults,
 } from "./domain";
-import { StoreProvider } from "./store";
+import {
+  MAX_PHOTOS_PER_POINT,
+  MIN_PHOTOS_PER_POINT,
+  StoreProvider,
+} from "./store";
 import { useStore } from "./storeContext";
 import { notificationTypeLabel } from "./notifications";
 import type {
@@ -83,6 +88,13 @@ type HistoryPreset =
   | "ShipmentOKRecent";
 
 const DRAFT_AUTOSAVE_ERROR_EVENT = "bvn:draft-autosave-error";
+// Below this width the sidebar is an overlay drawer (see styles.css @media
+// (max-width: 900px)); at or above it the sidebar pushes the content.
+const DRAWER_MEDIA_QUERY = "(max-width: 900px)";
+const isDrawerViewport = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(DRAWER_MEDIA_QUERY).matches;
 
 const historyPresetId = (preset: HistoryPreset) => `history-filter:${preset}`;
 
@@ -207,13 +219,13 @@ function InspectionWorkflowStatus({
     </span>
   );
 }
-function SupervisorSignatureStatus({ inspection }: { inspection: Inspection }) {
+function SupervisorConfirmStatus({ inspection }: { inspection: Inspection }) {
   const signed = Boolean(inspection.supervisorSignedAt);
   return (
     <span
-      className={`status supervisor-signature-status ${signed ? "signed" : "waiting"}`}
+      className={`status supervisor-confirm-status ${signed ? "signed" : "waiting"}`}
     >
-      {signed ? "Đã ký" : "Chờ ký"}
+      {signed ? "Đã xác nhận" : "Chờ xác nhận"}
     </span>
   );
 }
@@ -382,102 +394,50 @@ function useAppDialog() {
   return value;
 }
 
-function SignatureModal({
+/**
+ * BRD v0.3 (FR-08, FR-15): xác nhận là một nút bấm ghi lại danh tính người xác
+ * nhận và thời điểm, không phải ảnh chữ ký. Hộp thoại này chỉ nêu rõ người đang
+ * xác nhận, thời điểm và ý nghĩa của hành động trước khi ghi nhận.
+ */
+function ConfirmSignoffModal({
   title,
   signer,
+  statement,
+  confirmLabel,
   onClose,
   onConfirm,
 }: {
   title: string;
-  signer: string;
+  signer: User;
+  statement: string;
+  confirmLabel: string;
   onClose: () => void;
-  onConfirm: (signatureData: string) => void;
+  onConfirm: () => void;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawingRef = useRef(false);
-  const [hasInk, setHasInk] = useState(false);
-
+  const [confirmedAt, setConfirmedAt] = useState(() => new Date());
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ratio = Math.max(1, window.devicePixelRatio || 1);
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = Math.round(rect.width * ratio);
-    canvas.height = Math.round(rect.height * ratio);
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    context.scale(ratio, ratio);
-    context.lineWidth = 2.4;
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    context.strokeStyle = "#0b2341";
+    const timer = window.setInterval(() => setConfirmedAt(new Date()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
-
-  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  };
-  const start = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    const context = event.currentTarget.getContext("2d");
-    if (!context) return;
-    drawingRef.current = true;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const current = point(event);
-    context.beginPath();
-    context.moveTo(current.x, current.y);
-  };
-  const draw = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
-    const context = event.currentTarget.getContext("2d");
-    if (!context) return;
-    const current = point(event);
-    context.lineTo(current.x, current.y);
-    context.stroke();
-    setHasInk(true);
-  };
-  const stop = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    drawingRef.current = false;
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId);
-  };
-  const clear = () => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d");
-    if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
-    setHasInk(false);
-  };
 
   return (
     <Modal title={title} onClose={onClose}>
-      <div className="signature-identity">
-        <span>Người ký</span>
-        <b>{signer}</b>
-        <small>Chữ ký được gắn với tài khoản và thời gian hiện tại.</small>
+      <div className="confirm-identity">
+        <span>Người xác nhận</span>
+        <b>
+          {signer.name} · {signer.id}
+        </b>
+        <small>
+          Ghi nhận lúc {confirmedAt.toLocaleString("vi-VN")} · {roleLabel[signer.role]}
+        </small>
       </div>
-      <div className="signature-pad">
-        <canvas
-          ref={canvasRef}
-          onPointerDown={start}
-          onPointerMove={draw}
-          onPointerUp={stop}
-          onPointerCancel={stop}
-        />
-        <span>Ký trong khung bằng bút, ngón tay hoặc chuột</span>
-      </div>
+      <p className="dialog-message">{statement}</p>
       <div className="modal-actions">
-        <button type="button" className="btn ghost" onClick={clear}>
-          Xóa chữ ký
+        <button type="button" className="btn ghost" onClick={onClose}>
+          Quay lại
         </button>
-        <button
-          type="button"
-          className="btn primary"
-          disabled={!hasInk}
-          onClick={() =>
-            canvasRef.current &&
-            onConfirm(canvasRef.current.toDataURL("image/png"))
-          }
-        >
-          Xác nhận chữ ký
+        <button type="button" className="btn success" onClick={onConfirm}>
+          {confirmLabel}
         </button>
       </div>
     </Modal>
@@ -1113,7 +1073,9 @@ function Shell() {
       () => defaultRouteByRole[currentUser?.role ?? "Operator"],
     ),
     [selectedId, setSelectedId] = useState<string>(),
-    [mobileOpen, setMobileOpen] = useState(false),
+    // Sidebar/drawer state. Desktop (> 900px) starts open (pushes content);
+    // tablet/phone starts closed (overlay drawer). The hamburger toggles both.
+    [navOpen, setNavOpen] = useState(() => !isDrawerViewport()),
     [showNotifications, setShowNotifications] = useState(false),
     [profileOpen, setProfileOpen] = useState(false),
     [draftAutosaveError, setDraftAutosaveError] = useState("");
@@ -1126,6 +1088,14 @@ function Shell() {
     window.addEventListener(DRAFT_AUTOSAVE_ERROR_EVENT, reportAutosaveError);
     return () =>
       window.removeEventListener(DRAFT_AUTOSAVE_ERROR_EVENT, reportAutosaveError);
+  }, []);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(DRAWER_MEDIA_QUERY);
+    const followViewport = (event: MediaQueryListEvent) =>
+      setNavOpen(!event.matches);
+    media.addEventListener("change", followViewport);
+    return () => media.removeEventListener("change", followViewport);
   }, []);
   useEffect(() => {
     if (!currentUser) return;
@@ -1155,7 +1125,7 @@ function Shell() {
       : defaultRouteByRole[currentUser.role];
     setRoute(safeRoute);
     setSelectedId(safeRoute === next ? id : undefined);
-    setMobileOpen(false);
+    if (isDrawerViewport()) setNavOpen(false);
     window.scrollTo(0, 0);
   };
   const content = (() => {
@@ -1193,13 +1163,14 @@ function Shell() {
     go(notification.target, notification.recordId);
   };
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${navOpen ? "nav-open" : "nav-closed"}`}>
       <header className="topbar">
         <button
           className="icon-btn menu-btn"
-          aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen(!mobileOpen)}
+          aria-label={navOpen ? "Đóng menu" : "Mở menu"}
+          aria-expanded={navOpen}
+          aria-controls="app-sidebar"
+          onClick={() => setNavOpen(!navOpen)}
         >
           <Icon name="menu" />
         </button>
@@ -1294,7 +1265,7 @@ function Shell() {
           </div>
         </div>
       </header>
-      <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
+      <aside id="app-sidebar" className={`sidebar ${navOpen ? "open" : ""}`}>
         <div className="user-mobile">
           <UserAvatar user={currentUser} className="top-avatar" />
           <div>
@@ -1320,8 +1291,8 @@ function Shell() {
           </button>
         </div>
       </aside>
-      {mobileOpen && (
-        <div className="drawer-shade" onClick={() => setMobileOpen(false)} />
+      {navOpen && (
+        <div className="drawer-shade" onClick={() => setNavOpen(false)} />
       )}
       <main className="main-content">
         {draftAutosaveError && (
@@ -1545,6 +1516,11 @@ function QualityManagerDashboard({
   const ngRate = Math.round(
     (ngUnits.size / Math.max(1, completedQaUnits.size)) * 100,
   );
+  // BRD v0.3 (FR-12): phiếu đã gửi nhưng không ghép được cặp phải nhìn thấy được.
+  const awaitingCounterpart = findInspectionsAwaitingCounterpart(rows, config);
+  const blockedCounterpartCount = awaitingCounterpart.filter(
+    (entry) => entry.blockedBy,
+  ).length;
   const pendingSupervisorConfirmation = latestSubmittedRows.filter(
     (item) => Boolean(item.signedAt) && !item.supervisorSignedAt,
   ).length;
@@ -1701,7 +1677,7 @@ function QualityManagerDashboard({
           label="Tỷ lệ điểm Fail"
           value={failRate}
           suffix="%"
-          note={`${failedResults.length}/${evaluatedResults.length} điểm · đã đủ 2 chữ ký Supervisor`}
+          note={`${failedResults.length}/${evaluatedResults.length} điểm · đã đủ 2 xác nhận Supervisor`}
           tone="red"
         />
         <Stat
@@ -1722,6 +1698,16 @@ function QualityManagerDashboard({
           value={overdue}
           note="Theo ngưỡng cấu hình"
           tone="red"
+        />
+        <Stat
+          label="Chờ phiếu đối ứng"
+          value={awaitingCounterpart.length}
+          note={
+            blockedCounterpartCount
+              ? `${blockedCounterpartCount} cặp lệch loại hoặc template`
+              : "Chưa có phiếu đối ứng để đối chiếu"
+          }
+          tone="amber"
         />
       </section>
       <div className="qm-dashboard-grid">
@@ -1827,7 +1813,7 @@ function QualityManagerDashboard({
             <b>Phạm vi quyền</b>
             <p>
               Quality Manager chỉ đọc dữ liệu vận hành và dùng kết quả cho kiểm
-              toán; không ký xác nhận, đóng NG hoặc sửa hồ sơ.
+              toán; không xác nhận phiếu, đóng NG hoặc sửa hồ sơ.
             </p>
           </div>
         </aside>
@@ -1882,7 +1868,7 @@ function Dashboard({ go }: { go: (route: Route, id?: string) => void }) {
       ? `Chào ${currentUser.name.split(" ").slice(-1)[0]}, đây là tổng quan hệ thống.`
       : `Chào ${currentUser?.name.split(" ").slice(-1)[0]}, bắt đầu ca làm việc.`;
   const pendingLabel =
-    isSupervisorRole(currentUser?.role) ? "Chờ ký" : "Chờ Supervisor";
+    isSupervisorRole(currentUser?.role) ? "Chờ xác nhận" : "Chờ Supervisor";
   const pendingNote =
     isSupervisorRole(currentUser?.role)
       ? "Phiếu Operator và QA được giao"
@@ -1915,7 +1901,7 @@ function Dashboard({ go }: { go: (route: Route, id?: string) => void }) {
       </PageHead>
       <section className="stats-grid">
         <Stat
-          label={isSupervisorRole(currentUser?.role) ? "Đã ký" : "Bản nháp"}
+          label={isSupervisorRole(currentUser?.role) ? "Đã xác nhận" : "Bản nháp"}
           value={isSupervisorRole(currentUser?.role) ? confirmed : draft}
           note={
             isSupervisorRole(currentUser?.role)
@@ -2007,7 +1993,7 @@ function Dashboard({ go }: { go: (route: Route, id?: string) => void }) {
                     <td>R{item.round}</td>
                     <td>
                       {isSupervisorRole(currentUser?.role) ? (
-                        <SupervisorSignatureStatus inspection={item} />
+                        <SupervisorConfirmStatus inspection={item} />
                       ) : (
                         <InspectionWorkflowStatus
                           inspection={item}
@@ -2081,12 +2067,12 @@ function DashboardInsights({
   const supervisorStatusRows = [
     {
       key: "waiting",
-      label: "Chờ ký",
+      label: "Chờ xác nhận",
       count: summaryInspections.filter((item) => !item.supervisorSignedAt).length,
     },
     {
       key: "signed",
-      label: "Đã ký",
+      label: "Đã xác nhận",
       count: summaryInspections.filter((item) => item.supervisorSignedAt).length,
     },
   ].filter((item) => item.count > 0);
@@ -2111,6 +2097,7 @@ function DashboardInsights({
       ...getOperatorOrderProgress(
         visibleInspections,
         reference.poNumber,
+        reference.partId,
         reference.poQuantity,
       ),
     }))
@@ -2134,6 +2121,7 @@ function DashboardInsights({
       const progress = getQaSamplingProgress(
         inspections,
         reference.poNumber,
+        reference.partId,
         reference.productType,
         reference.poQuantity,
         config,
@@ -2144,9 +2132,13 @@ function DashboardInsights({
       b.reference.updatedAt.localeCompare(a.reference.updatedAt),
     )
     .slice(0, 6);
+  const awaitingCounterpart = findInspectionsAwaitingCounterpart(
+    summaryInspections,
+    config,
+  );
   const supervisorMetrics = [
     {
-      label: "Chờ ký",
+      label: "Chờ xác nhận",
       value: summaryInspections.filter(
         (item) => Boolean(item.signedAt) && !item.supervisorSignedAt,
       ).length,
@@ -2162,8 +2154,15 @@ function DashboardInsights({
       route: "ng" as Route,
     },
     {
-      label: "Đã ký",
+      label: "Đã xác nhận",
       value: summaryInspections.filter((item) => item.supervisorSignedAt).length,
+      route: "history" as Route,
+    },
+    // BRD v0.3 (FR-12): template nằm trong khóa ghép cặp, nên một phiếu lệch
+    // template sẽ nằm im thay vì mở NG. Ô này để tình trạng đó không bị bỏ sót.
+    {
+      label: "Chờ phiếu đối ứng",
+      value: awaitingCounterpart.length,
       route: "history" as Route,
     },
   ];
@@ -2182,7 +2181,7 @@ function DashboardInsights({
             ? supervisorStatusRows.map((item) => (
                 <div key={item.key}>
                   <span
-                    className={`status supervisor-signature-status ${item.key}`}
+                    className={`status supervisor-confirm-status ${item.key}`}
                   >
                     {item.label}
                   </span>
@@ -2234,7 +2233,7 @@ function DashboardInsights({
                     <b>
                       {completed}/{target}
                     </b>
-                    <small>đã ký và gửi</small>
+                    <small>đã xác nhận và gửi</small>
                   </span>
                   <div className="insight-progress">
                     <i
@@ -2582,11 +2581,13 @@ function OrderSessionStep({
                 ? getOperatorOrderProgress(
                     inspections,
                     session.poNumber,
+                    session.partId,
                     session.poQuantity,
                   )
                 : getQaSamplingProgress(
                     inspections,
                     session.poNumber,
+                    session.partId,
                     session.productType,
                     session.poQuantity,
                     config,
@@ -2758,16 +2759,29 @@ function NewInspection({
       ?.version ??
     "—";
   const normalizedPo = form.poNumber.trim().toUpperCase();
-  // Một Production Order chỉ có một Part No.: phiếu đầu tiên của PO là nguồn
-  // sự thật cho Part No., mô tả, khách hàng và Quantity của cả PO.
-  const poReference = inspections.find(
+  // BRD v0.3 (FR-10): một PO có thể mang nhiều Part No. Gợi ý các Part No. đã có
+  // trên PO để tránh gõ sai tách nhầm dòng đơn hàng; vẫn cho nhập Part No. mới.
+  const poPartOptions = Array.from(
+    new Map(
+      inspections
+        .filter(
+          (item) =>
+            item.id !== existing?.id &&
+            normalizeBusinessValue(item.poNumber) ===
+              normalizeBusinessValue(normalizedPo) &&
+            item.status !== "Cancelled" &&
+            item.status !== "Voided",
+        )
+        .map((item) => [normalizeBusinessValue(item.partId), item]),
+    ).values(),
+  );
+  // Dòng đơn hàng PO + Part No. đã tồn tại: kế thừa và khóa phần đầu phiếu.
+  const orderLineReference = poPartOptions.find(
     (item) =>
-      item.id !== existing?.id &&
-      normalizeBusinessValue(item.poNumber) === normalizeBusinessValue(normalizedPo) &&
-      item.status !== "Cancelled" && item.status !== "Voided",
+      normalizeBusinessValue(item.partId) === normalizeBusinessValue(form.partId),
   );
   const orderLineLocked = Boolean(
-    poReference && poReference.productType === form.productType,
+    orderLineReference && orderLineReference.productType === form.productType,
   );
   const productReference = inspections.find(
     (item) =>
@@ -2781,31 +2795,29 @@ function NewInspection({
   );
   // Khi PO đã có phiếu trước, dòng đơn hàng được kế thừa nguyên vẹn và khóa lại
   // để không thể nhập Part No. thứ hai cho cùng một Production Order.
-  const poReferenceId = poReference?.id;
+  const orderLineReferenceId = orderLineReference?.id;
   useEffect(() => {
-    if (!orderLineLocked || !poReference || selectedSession) return;
+    if (!orderLineLocked || !orderLineReference || selectedSession) return;
     setForm((current) =>
-      normalizeBusinessValue(current.partId) ===
-        normalizeBusinessValue(poReference.partId) &&
-      current.partDescription === poReference.partDescription &&
-      current.customer === poReference.customer &&
-      current.poQuantity === poReference.poQuantity
+      current.partDescription === orderLineReference.partDescription &&
+      current.customer === orderLineReference.customer &&
+      current.poQuantity === orderLineReference.poQuantity
         ? current
         : {
             ...current,
-            partId: poReference.partId,
-            partDescription: poReference.partDescription,
-            customer: poReference.customer,
-            poQuantity: poReference.poQuantity,
+            partDescription: orderLineReference.partDescription,
+            customer: orderLineReference.customer,
+            poQuantity: orderLineReference.poQuantity,
           },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poReferenceId, orderLineLocked, selectedSession?.id]);
+  }, [orderLineReferenceId, orderLineLocked, selectedSession?.id]);
   const qaProgress =
     kind === "QA" && form.productType && normalizedPo
       ? getQaSamplingProgress(
           inspections,
           normalizedPo,
+          form.partId,
           form.productType,
           form.poQuantity,
           config,
@@ -2822,6 +2834,7 @@ function NewInspection({
       ? getOperatorOrderProgress(
           inspections,
           normalizedPo,
+          form.partId,
           form.poQuantity,
         )
       : null;
@@ -2969,6 +2982,7 @@ function NewInspection({
       const progress = getOperatorOrderProgress(
         inspections.filter((item) => item.id !== existing?.id),
         normalizedPo,
+        form.partId,
         form.poQuantity,
       );
       if (progress.reserved >= progress.target)
@@ -3149,26 +3163,37 @@ function NewInspection({
               <div className="serial-input-row">
                 <input
                   required
+                  list="po-part-options"
                   placeholder="VD: GB-120-PL-STD"
                   value={form.partId}
-                  readOnly={Boolean(selectedSession) || orderLineLocked}
+                  readOnly={Boolean(selectedSession)}
                   onChange={(e) =>
                     setForm({ ...form, partId: e.target.value.toUpperCase() })
                   }
                 />
+                <datalist id="po-part-options">
+                  {poPartOptions.map((item) => (
+                    <option key={item.partId} value={item.partId}>
+                      {item.partDescription}
+                    </option>
+                  ))}
+                </datalist>
                 <button
                   type="button"
                   className="btn scan"
                   onClick={scanPartNo}
-                  disabled={Boolean(selectedSession) || orderLineLocked}
+                  disabled={Boolean(selectedSession)}
                 >
                   <Icon name="scan" /> Quét mã
                 </button>
               </div>
-              {orderLineLocked && !selectedSession && (
+              {!selectedSession && poPartOptions.length > 0 && (
                 <small className="field-hint">
-                  Production Order này đã có Part No. {poReference?.partId}. Mỗi
-                  Production Order chỉ có một Part No.
+                  {orderLineLocked
+                    ? `Dòng đơn hàng ${normalizedPo} · ${form.partId} đã có phiếu; Quantity, mô tả và khách hàng được kế thừa.`
+                    : `Production Order này đang có ${poPartOptions.length} Part No.: ${poPartOptions
+                        .map((item) => item.partId)
+                        .join(", ")}. Chọn lại để tránh tạo nhầm dòng mới.`}
                 </small>
               )}
             </Field>
@@ -3527,15 +3552,15 @@ function InspectionWorkspace({
     const queueStatuses = Object.values(evidenceQueue);
     const queueBlock = evidenceQueueBlockReason(queueStatuses);
     if (queueBlock === "UploadError") {
-      setMessage("Có ảnh tải lỗi. Hãy thử lại hoặc xóa lựa chọn lỗi trước khi ký gửi.");
+      setMessage("Có ảnh tải lỗi. Hãy thử lại hoặc xóa lựa chọn lỗi trước khi gửi.");
       return;
     }
     if (queueBlock === "UploadInProgress") {
-      setMessage("Ảnh đang được đồng bộ. Hãy chờ hoàn tất trước khi ký gửi.");
+      setMessage("Ảnh đang được đồng bộ. Hãy chờ hoàn tất trước khi gửi.");
       return;
     }
     if (persistenceError) {
-      setMessage("Dữ liệu và ảnh chưa được lưu an toàn. Hãy khắc phục lỗi lưu trước khi ký gửi.");
+      setMessage("Dữ liệu và ảnh chưa được lưu an toàn. Hãy khắc phục lỗi lưu trước khi gửi.");
       return;
     }
     const error = validateLocal(
@@ -3555,8 +3580,8 @@ function InspectionWorkspace({
     }
     setSigning(true);
   };
-  const submit = (signatureData: string) => {
-    const signedDraft = { ...draft, operatorSignatureData: signatureData };
+  const submit = () => {
+    const signedDraft = draft;
     const qaCounterpart = findInspectionCounterpart(inspections, signedDraft);
     const serverError = submitInspection(signedDraft, currentUser!.id);
     setMessage(
@@ -3564,9 +3589,9 @@ function InspectionWorkspace({
         (qaCounterpart?.kind === "QA" && qaCounterpart.signedAt
           ? compareInspections(signedDraft, qaCounterpart).length ||
             hasFailedResult(signedDraft, qaCounterpart)
-            ? `Đã ký, gửi và đối chiếu. NG đã được ghi nhận và sẽ mở sau khi đủ hai chữ ký Supervisor.`
-            : "Đã ký, gửi và đối chiếu. Kết quả đồng nhất, toàn bộ Pass; đang chờ hai Supervisor xác nhận."
-          : "Đã ký và gửi phiếu cho Supervisor. Hệ thống đang chờ phiếu QA để đối chiếu."),
+            ? `Đã gửi và đối chiếu. NG đã được ghi nhận và sẽ mở sau khi đủ hai xác nhận Supervisor.`
+            : "Đã gửi và đối chiếu. Kết quả đồng nhất, toàn bộ Pass; đang chờ hai Supervisor xác nhận."
+          : "Đã gửi phiếu cho Supervisor. Hệ thống đang chờ phiếu QA để đối chiếu."),
     );
     setSigning(false);
     if (!serverError) {
@@ -3580,6 +3605,7 @@ function InspectionWorkspace({
         const progressBeforeSubmit = getOperatorOrderProgress(
           inspections.filter((inspection) => inspection.id !== draft.id),
           draft.poNumber,
+          draft.partId,
           draft.poQuantity,
         );
         const hasNextProduct =
@@ -3598,6 +3624,7 @@ function InspectionWorkspace({
       getOperatorOrderProgress(
         inspections,
         draft.poNumber,
+        draft.partId,
         draft.poQuantity,
       ).completed < draft.poQuantity);
   const backFromInspection = () => {
@@ -3745,15 +3772,8 @@ function InspectionWorkspace({
             </div>
             {locked ? (
               <div className="locked-note">
-                ✓ Đã ký bởi <b>{draft.signedBy}</b>
+                ✓ Đã xác nhận bởi <b>{draft.signedBy}</b>
                 <small>{formatDate(draft.signedAt)}</small>
-                {draft.operatorSignatureData && (
-                  <img
-                    className="signature-preview"
-                    src={draft.operatorSignatureData}
-                    alt="Chữ ký Operator"
-                  />
-                )}
               </div>
             ) : (
               <>
@@ -3768,7 +3788,7 @@ function InspectionWorkspace({
                     evidenceQueueBlockReason(Object.values(evidenceQueue)),
                   ) || Boolean(persistenceError)}
                 >
-                  <Icon name="sign" /> Ký và gửi
+                  <Icon name="sign" /> Xác nhận và gửi
                 </button>
               </>
             )}
@@ -3791,9 +3811,11 @@ function InspectionWorkspace({
         </aside>
       </div>
       {signing && (
-        <SignatureModal
-          title="Ký xác nhận Operator"
-          signer={`${currentUser?.name ?? ""} · ${currentUser?.id ?? ""}`}
+        <ConfirmSignoffModal
+          title="Xác nhận phiếu Operator"
+          signer={currentUser!}
+          statement={`Xác nhận bạn đã trực tiếp kiểm tra sản phẩm ${draft.serial} và kết quả trên phiếu là đúng với những gì quan sát được. Hệ thống ghi lại danh tính và thời điểm xác nhận.`}
+          confirmLabel="Xác nhận và gửi"
           onClose={() => setSigning(false)}
           onConfirm={submit}
         />
@@ -3891,6 +3913,7 @@ function QaInspection({
     ? getQaSamplingProgress(
         inspections,
         qa.poNumber,
+        qa.partId,
         qa.productType,
         qa.poQuantity,
         config,
@@ -3911,6 +3934,7 @@ function QaInspection({
       ? getQaSamplingProgress(
           inspections,
           qa.poNumber,
+          qa.partId,
           qa.productType,
           qa.poQuantity,
           config,
@@ -3927,15 +3951,15 @@ function QaInspection({
     const queueStatuses = Object.values(evidenceQueue);
     const queueBlock = evidenceQueueBlockReason(queueStatuses);
     if (queueBlock === "UploadError") {
-      setMessage("Có ảnh tải lỗi. Hãy thử lại trước khi ký gửi phiếu QA.");
+      setMessage("Có ảnh tải lỗi. Hãy thử lại trước khi gửi phiếu QA.");
       return;
     }
     if (queueBlock === "UploadInProgress") {
-      setMessage("Ảnh đang được đồng bộ. Hãy chờ hoàn tất trước khi ký gửi.");
+      setMessage("Ảnh đang được đồng bộ. Hãy chờ hoàn tất trước khi gửi.");
       return;
     }
     if (persistenceError) {
-      setMessage("Dữ liệu và ảnh chưa được lưu an toàn. Hãy khắc phục lỗi lưu trước khi ký gửi.");
+      setMessage("Dữ liệu và ảnh chưa được lưu an toàn. Hãy khắc phục lỗi lưu trước khi gửi.");
       return;
     }
     const error = validateLocal(
@@ -3952,8 +3976,8 @@ function QaInspection({
     }
     setSigning(true);
   };
-  const submitQa = (signatureData: string) => {
-    const signedQa = { ...qa, qaSignatureData: signatureData };
+  const submitQa = () => {
+    const signedQa = qa;
     const result = completeQa(signedQa, currentUser!.id);
     const pairHasFail = operator?.signedAt
       ? hasFailedResult(operator, signedQa)
@@ -3963,7 +3987,7 @@ function QaInspection({
         (!operator?.signedAt
           ? "Đã gửi phiếu QA. Hệ thống đang chờ phiếu Operator cùng PO, Serial và vòng kiểm tra."
           : mismatches.length || pairHasFail
-            ? "Đã đối chiếu. NG đã được ghi nhận và sẽ mở sau khi đủ hai chữ ký Supervisor."
+            ? "Đã đối chiếu. NG đã được ghi nhận và sẽ mở sau khi đủ hai xác nhận Supervisor."
             : "Kết quả đồng nhất và toàn bộ Pass. Đang chờ hai Supervisor xác nhận."),
     );
     setSigning(false);
@@ -3980,6 +4004,7 @@ function QaInspection({
         const progressBeforeSubmit = getQaSamplingProgress(
           inspections.filter((inspection) => inspection.id !== qa.id),
           qa.poNumber,
+          qa.partId,
           qa.productType,
           qa.poQuantity,
           config,
@@ -4140,21 +4165,14 @@ function QaInspection({
                   evidenceQueueBlockReason(Object.values(evidenceQueue)),
                 ) || Boolean(persistenceError)}
               >
-                <Icon name="sign" /> Ký và gửi phiếu QA
+                <Icon name="sign" /> Xác nhận và gửi phiếu QA
               </button>
             </>
           )}
           {locked && (
             <div className="locked-note">
-              ✓ QA đã ký bởi <b>{qa.signedBy}</b>
+              ✓ QA đã xác nhận bởi <b>{qa.signedBy}</b>
               <small>{formatDate(qa.signedAt)}</small>
-              {qa.qaSignatureData && (
-                <img
-                  className="signature-preview"
-                  src={qa.qaSignatureData}
-                  alt="Chữ ký QA"
-                />
-              )}
             </div>
           )}
           {message && (
@@ -4174,9 +4192,11 @@ function QaInspection({
         </aside>
       </div>
       {signing && (
-        <SignatureModal
-          title="Ký xác nhận QA"
-          signer={`${currentUser?.name ?? ""} · ${currentUser?.id ?? ""}`}
+        <ConfirmSignoffModal
+          title="Xác nhận phiếu QA"
+          signer={currentUser!}
+          statement={`Xác nhận bạn đã trực tiếp kiểm tra mẫu ${qa.serial} và kết quả trên phiếu là đúng với những gì quan sát được. Hệ thống ghi lại danh tính và thời điểm xác nhận.`}
+          confirmLabel="Xác nhận và gửi"
           onClose={() => setSigning(false)}
           onConfirm={submitQa}
         />
@@ -4336,7 +4356,7 @@ function NgCases({
                   ["Operator", "QA"].includes(currentUser?.role ?? "") &&
                   comparisonRoundAwaitingSignatures && (
                     <small>
-                      Chờ đủ hai Supervisor ký R{ng.round ?? inspection?.round ?? 1}
+                      Chờ đủ hai Supervisor xác nhận R{ng.round ?? inspection?.round ?? 1}
                     </small>
                   )}
                 {ng.status === "Open" && isSupervisorRole(currentUser?.role) && (
@@ -4405,7 +4425,7 @@ function SupervisorConfirmation({
       <>
         <PageHead eyebrow="SUPERVISOR" title="Xác nhận phiếu kiểm tra" />
         <section className="panel">
-          <Empty>Không có phiếu nào đang chờ bạn ký xác nhận.</Empty>
+          <Empty>Không có phiếu nào đang chờ bạn xác nhận.</Empty>
         </section>
       </>
     );
@@ -4424,16 +4444,8 @@ function SupervisorConfirmation({
   );
   const lineName = catalogDisplayName(productionLines, inspection.line);
   const shiftName = catalogDisplayName(workShifts, inspection.shift);
-  const inspectorSignature =
-    inspection.kind === "QA"
-      ? inspection.qaSignatureData
-      : inspection.operatorSignatureData;
-  const finishSignature = (signatureData: string) => {
-    const error = signSupervisor(
-      inspection.id,
-      currentUser!.id,
-      signatureData,
-    );
+  const finishSignature = () => {
+    const error = signSupervisor(inspection.id, currentUser!.id);
     const signedCurrent = {
       ...inspection,
       supervisorSignedAt: new Date().toISOString(),
@@ -4450,9 +4462,9 @@ function SupervisorConfirmation({
         error ??
         (bothSigned && operator && qa
           ? canMarkShipmentOk(operator, qa)
-            ? "Đã đủ hai chữ ký Supervisor. Sản phẩm chuyển Shipment OK."
-            : "Đã đủ hai chữ ký Supervisor. NG đã được mở để Operator và QA tái kiểm."
-          : "Đã ký xác nhận phiếu. Hệ thống đang chờ chữ ký Supervisor còn lại."),
+            ? "Đã đủ hai xác nhận Supervisor. Sản phẩm chuyển Shipment OK."
+            : "Đã đủ hai xác nhận Supervisor. NG đã được mở để Operator và QA tái kiểm."
+          : "Đã xác nhận phiếu. Hệ thống đang chờ xác nhận của Supervisor còn lại."),
     });
     setSigning(false);
   };
@@ -4506,7 +4518,7 @@ function SupervisorConfirmation({
           <div className="confirmation-context confirmation-product-context">
             <div>
               <span>Người kiểm tra</span>
-              <b>{inspector?.name ?? inspectorId} · Đã ký</b>
+              <b>{inspector?.name ?? inspectorId} · Đã xác nhận</b>
             </div>
             <div>
               <span>Production Order</span>
@@ -4541,17 +4553,16 @@ function SupervisorConfirmation({
               <b>{checklistTemplate?.name ?? inspection.productType} · {checklistTemplate?.version ?? "—"}</b>
             </div>
           </div>
-          {inspectorSignature && (
-            <details className="supervisor-inspector-signature">
-              <summary>
-                <span>
-                <b>Chữ ký người kiểm tra</b>
-                <small>{inspector?.name ?? inspectorId} · {formatDate(inspection.signedAt)}</small>
-                </span>
-                <em>Xem chữ ký</em>
-              </summary>
-              <img src={inspectorSignature} alt={`Chữ ký ${inspection.kind}`} />
-            </details>
+          {inspection.signedAt && (
+            <div className="inspector-confirmation">
+              <span>
+                <b>Người kiểm tra đã xác nhận</b>
+                <small>
+                  {inspector?.name ?? inspectorId} · {formatDate(inspection.signedAt)}
+                </small>
+              </span>
+              <em>{inspection.kind}</em>
+            </div>
           )}
           <h3 className="subhead">Nội dung phiếu {inspection.kind}</h3>
           <div className="supervisor-review-list">
@@ -4607,20 +4618,20 @@ function SupervisorConfirmation({
         </section>
         <aside className="panel decision-panel">
           <span className="kicker">PHIẾU {inspection.kind.toUpperCase()}</span>
-          <h2>Ký xác nhận</h2>
+          <h2>Xác nhận phiếu</h2>
           <p>
             Xác nhận <b>{inspector?.name ?? inspectorId}</b> đã thực hiện kiểm tra.
           </p>
-          <button className="btn primary full" onClick={() => setSigning(true)}>
-            <Icon name="sign" /> Ký xác nhận
+          <button className="btn success full" onClick={() => setSigning(true)}>
+            <Icon name="sign" /> Xác nhận
           </button>
           <small>
-            Chữ ký này không quyết định sản phẩm đạt hay không đạt. Mỗi phiếu được
-            ký riêng.
+            Xác nhận này không quyết định sản phẩm đạt hay không đạt. Mỗi phiếu
+            được xác nhận riêng.
           </small>
           {visibleMessage && (
             <div
-              className={`alert ${visibleMessage.includes("Shipment OK") || visibleMessage.startsWith("Đã ký") ? "success" : "warning"}`}
+              className={`alert ${visibleMessage.includes("Shipment OK") || visibleMessage.startsWith("Đã xác nhận") ? "success" : "warning"}`}
             >
               {visibleMessage}
             </div>
@@ -4628,9 +4639,11 @@ function SupervisorConfirmation({
         </aside>
       </div>
       {signing && (
-        <SignatureModal
-          title={`Ký xác nhận phiếu ${inspection.kind}`}
-          signer={`${currentUser?.name ?? ""} · ${currentUser?.id ?? ""}`}
+        <ConfirmSignoffModal
+          title={`Xác nhận phiếu ${inspection.kind}`}
+          signer={currentUser!}
+          statement={`Xác nhận ${inspector?.name ?? inspectorId} đã thực hiện việc kiểm tra ghi trên phiếu ${inspection.code}. Đây là xác nhận công việc đã được thực hiện, không phải phê duyệt chất lượng sản phẩm.`}
+          confirmLabel="Xác nhận"
           onClose={() => setSigning(false)}
           onConfirm={finishSignature}
         />
@@ -4744,8 +4757,8 @@ function History({
             >
               {isSupervisorHistory ? (
                 <>
-                  <option value="All">Tất cả phiếu đã ký</option>
-                  <option value="Signed">Đã ký</option>
+                  <option value="All">Tất cả phiếu đã xác nhận</option>
+                  <option value="Signed">Đã xác nhận</option>
                   <option value="Operator">Phiếu Operator</option>
                   <option value="QA">Phiếu QA</option>
                   <option value="ShipmentOK">Shipment OK</option>
@@ -4764,7 +4777,7 @@ function History({
             </select>
           </label>
           <label className="filter-control">
-            <span>{isSupervisorHistory ? "Ngày ký" : "Ngày tạo"}</span>
+            <span>{isSupervisorHistory ? "Ngày xác nhận" : "Ngày tạo"}</span>
             <input
               type="date"
               value={date}
@@ -4810,16 +4823,9 @@ function History({
               <InfoRow label="Part No." value={signedDetail.partId} />
               <InfoRow label="Vòng" value={`R${signedDetail.round}`} />
               <InfoRow label="Người kiểm tra" value={signedDetail.kind === "QA" ? signedDetail.qaId ?? "—" : signedDetail.operatorId} />
-              <InfoRow label="Supervisor ký" value={signedDetail.approverId ?? "—"} />
-              <InfoRow label="Thời gian ký" value={formatDate(signedDetail.supervisorSignedAt)} />
+              <InfoRow label="Supervisor xác nhận" value={signedDetail.approverId ?? "—"} />
+              <InfoRow label="Thời gian xác nhận" value={formatDate(signedDetail.supervisorSignedAt)} />
             </div>
-            {signedDetail.supervisorSignatureData && (
-              <img
-                className="signature-preview"
-                src={signedDetail.supervisorSignatureData}
-                alt={`Chữ ký Supervisor của ${signedDetail.code}`}
-              />
-            )}
           </section>
         )}
         <div className="table-wrap">
@@ -4832,7 +4838,7 @@ function History({
                   {isSupervisorHistory ? "Thao tác Supervisor" : "Người thực hiện"}
                 </th>
                 <th>{isSupervisorHistory ? "Thời gian xử lý" : "Ngày tạo"}</th>
-                <th>{isSupervisorHistory ? "Trạng thái ký" : "Trạng thái"}</th>
+                <th>{isSupervisorHistory ? "Trạng thái xác nhận" : "Trạng thái"}</th>
                 <th></th>
               </tr>
             </thead>
@@ -4854,7 +4860,7 @@ function History({
                   <td>
                     {isSupervisorHistory ? (
                       <>
-                        <b>Đã ký xác nhận phiếu {item.kind}</b>
+                        <b>Đã xác nhận phiếu {item.kind}</b>
                         <small>Supervisor: {item.approverId}</small>
                       </>
                     ) : item.kind === "QA" ? (
@@ -4872,7 +4878,7 @@ function History({
                   </td>
                   <td>
                     {isSupervisorHistory ? (
-                      <SupervisorSignatureStatus inspection={item} />
+                      <SupervisorConfirmStatus inspection={item} />
                     ) : (
                       <InspectionWorkflowStatus
                         inspection={item}
@@ -5221,7 +5227,7 @@ function Reports({ id }: { id?: string }) {
         <Stat
           label="Shipment OK"
           value={shipped}
-          note="Đủ điều kiện và chữ ký"
+          note="Đủ điều kiện và xác nhận"
           tone="green"
         />
       </section>
@@ -6107,7 +6113,7 @@ function UserDetailsFields({
       {["Operator", "QA"].includes(user.role) && (
         <Field
           label={`${user.role === "Operator" ? "Supervisor Operator" : "Supervisor QA"} phụ trách *`}
-          hint="Người ký xác nhận phiếu kiểm tra và theo dõi NG của nhân viên này."
+          hint="Người xác nhận phiếu kiểm tra và theo dõi NG của nhân viên này."
         >
           <select
             required
@@ -6490,15 +6496,15 @@ function PendingApprovalTransfers() {
   const transfer = (inspection: Inspection) => {
     const target = targets[inspection.id];
     const error = transferPendingApproval(inspection.id, target, reason);
-    setMessage(error ?? `Đã chuyển người ký của ${inspection.code}.`);
+    setMessage(error ?? `Đã chuyển người xác nhận của ${inspection.code}.`);
   };
   return (
     <section className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><div><h2>Chuyển người ký đang chờ</h2><p>Chỉ dùng khi Supervisor nghỉ hoặc cần thay người ký; mọi lần chuyển đều được lưu audit.</p></div></div>
-      <Field label="Lý do chuyển người ký (dùng chung)">
+      <div className="panel-head"><div><h2>Chuyển người xác nhận đang chờ</h2><p>Chỉ dùng khi Supervisor nghỉ hoặc cần thay người xác nhận; mọi lần chuyển đều được lưu audit.</p></div></div>
+      <Field label="Lý do chuyển người xác nhận (dùng chung)">
         <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ví dụ: Supervisor nghỉ phép" />
       </Field>
-      <div className="table-wrap"><table><thead><tr><th>Phiếu</th><th>Người ký hiện tại</th><th>Supervisor thay thế</th><th /></tr></thead><tbody>
+      <div className="table-wrap"><table><thead><tr><th>Phiếu</th><th>Người xác nhận hiện tại</th><th>Supervisor thay thế</th><th /></tr></thead><tbody>
         {pending.map((inspection) => {
           const expectedRole = inspection.kind === "Operator" ? "SupervisorOperator" : "SupervisorQA";
           return <tr key={inspection.id}><td><b>{inspection.code}</b><small>{inspection.kind} · {inspection.poNumber} · {inspection.serial}</small></td>
@@ -6841,10 +6847,9 @@ function Admin() {
               label="Ảnh tối đa cho mỗi điểm"
               value={config.maxPhotos}
               suffix="ảnh"
-              min={1}
-              onChange={(value) =>
-                updateConfig({ maxPhotos: Math.max(1, value) })
-              }
+              min={MIN_PHOTOS_PER_POINT}
+              max={MAX_PHOTOS_PER_POINT}
+              onChange={(value) => updateConfig({ maxPhotos: value })}
             />
             <ConfigNumber
               label="Ảnh tổng quan tối đa"
@@ -6859,7 +6864,7 @@ function Admin() {
           </div>
           <div className="panel config-card">
             <h2>Quá hạn xác nhận</h2>
-            <p>Cảnh báo khi Supervisor chưa ký xác nhận phiếu được giao.</p>
+            <p>Cảnh báo khi Supervisor chưa xác nhận phiếu được giao.</p>
             <ConfigNumber
               label="Supervisor xác nhận quá hạn"
               value={config.approvalEscalationHours}
